@@ -1,5 +1,17 @@
 import type {
+  AdminDataImportBatch,
+  AdminDatasetImportResponse,
+  AdminMedicineCreatePayload,
+  AdminMedicineDetail,
+  AdminMedicineListResponse,
+  AdminMedicineUpdatePayload,
+  AdminOverviewResponse,
+  AdminPriceUpdatePayload,
+  AdminQualityFilter,
+  AuthUser,
   HealthResponse,
+  ImportDatasetFormat,
+  LoginTokenResponse,
   MedicineComparisonResponse,
   MedicineDetailResponse,
   MedicineSearchResponse,
@@ -8,6 +20,7 @@ import type {
   PrescriptionUploadResponse,
   SavedComparisonRecord,
   SavingsDashboardResponse,
+  VerificationStatus,
 } from "@/types/medicine";
 
 const RAW_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000").replace(/\/+$/, "");
@@ -289,4 +302,234 @@ export async function recordMedicineComparison(
   }
 
   return (await response.json()) as SavedComparisonRecord;
+}
+
+async function parseErrorDetail(response: Response, fallback: string): Promise<string> {
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+    if (typeof body?.detail === "string" && body.detail.trim()) {
+      return body.detail;
+    }
+    if (Array.isArray(body?.detail) && body.detail.length > 0) {
+      const first = body.detail[0] as { msg?: string };
+      if (first?.msg) return first.msg;
+    }
+  } catch {
+    // Ignore non-JSON error body
+  }
+  return response.statusText || fallback;
+}
+
+async function authorizedJsonRequest<T>(
+  path: string,
+  token: string,
+  options: {
+    method?: "GET" | "POST" | "PATCH" | "PUT";
+    body?: unknown;
+    signal?: AbortSignal;
+  } = {}
+): Promise<T> {
+  const url = `${API_CONFIG.apiRoot}${path.startsWith("/") ? path : `/${path}`}`;
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    Authorization: `Bearer ${token}`,
+  };
+  let payload: string | undefined;
+  if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    payload = JSON.stringify(options.body);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: options.method ?? "GET",
+      headers,
+      body: payload,
+      signal: options.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw err;
+    }
+    throw new ApiError(
+      `Unable to reach the backend API at ${API_CONFIG.baseUrl}. Verify the FastAPI server is running.`,
+      0,
+      url
+    );
+  }
+
+  if (!response.ok) {
+    const detail = await parseErrorDetail(response, "Request failed.");
+    throw new ApiError(detail, response.status, url);
+  }
+
+  return (await response.json()) as T;
+}
+
+export async function loginAdmin(email: string, password: string): Promise<LoginTokenResponse> {
+  const url = `${API_CONFIG.apiRoot}/auth/login`;
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ email, password }),
+    });
+  } catch {
+    throw new ApiError(
+      `Unable to reach the backend API at ${API_CONFIG.baseUrl}. Verify the FastAPI server is running.`,
+      0,
+      url
+    );
+  }
+
+  if (!response.ok) {
+    const detail = await parseErrorDetail(response, "Authentication failed.");
+    throw new ApiError(detail, response.status, url);
+  }
+
+  return (await response.json()) as LoginTokenResponse;
+}
+
+export function fetchCurrentAuthUser(token: string, signal?: AbortSignal): Promise<AuthUser> {
+  return authorizedJsonRequest<AuthUser>("/auth/me", token, { signal });
+}
+
+export function fetchAdminOverview(token: string, signal?: AbortSignal): Promise<AdminOverviewResponse> {
+  return authorizedJsonRequest<AdminOverviewResponse>("/admin/overview", token, { signal });
+}
+
+export interface AdminMedicinesParams {
+  q?: string;
+  category?: string;
+  qualityFilter?: AdminQualityFilter;
+  verificationStatus?: VerificationStatus | "";
+  source?: string;
+  page?: number;
+  limit?: number;
+}
+
+export function fetchAdminMedicines(
+  token: string,
+  params: AdminMedicinesParams = {},
+  signal?: AbortSignal
+): Promise<AdminMedicineListResponse> {
+  const search = new URLSearchParams();
+  if (params.q && params.q.trim()) {
+    search.set("q", params.q.trim());
+  }
+  if (params.category && params.category !== "all") {
+    search.set("category", params.category);
+  }
+  if (params.qualityFilter && params.qualityFilter !== "all") {
+    search.set("quality_filter", params.qualityFilter);
+  }
+  if (params.verificationStatus) {
+    search.set("verification_status", params.verificationStatus);
+  }
+  if (params.source && params.source.trim()) {
+    search.set("source", params.source.trim());
+  }
+  search.set("page", String(params.page ?? 1));
+  search.set("limit", String(params.limit ?? 20));
+  return authorizedJsonRequest<AdminMedicineListResponse>(`/admin/medicines?${search.toString()}`, token, { signal });
+}
+
+export function fetchAdminMedicineDetail(
+  token: string,
+  medicineId: number,
+  signal?: AbortSignal
+): Promise<AdminMedicineDetail> {
+  return authorizedJsonRequest<AdminMedicineDetail>(`/admin/medicines/${medicineId}`, token, { signal });
+}
+
+export function createAdminMedicine(
+  token: string,
+  payload: AdminMedicineCreatePayload
+): Promise<AdminMedicineDetail> {
+  return authorizedJsonRequest<AdminMedicineDetail>("/admin/medicines", token, {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export function updateAdminMedicine(
+  token: string,
+  medicineId: number,
+  payload: AdminMedicineUpdatePayload
+): Promise<AdminMedicineDetail> {
+  return authorizedJsonRequest<AdminMedicineDetail>(`/admin/medicines/${medicineId}`, token, {
+    method: "PATCH",
+    body: payload,
+  });
+}
+
+export function updateAdminMedicinePrice(
+  token: string,
+  medicineId: number,
+  payload: AdminPriceUpdatePayload
+): Promise<AdminMedicineDetail> {
+  return authorizedJsonRequest<AdminMedicineDetail>(`/admin/medicines/${medicineId}/price`, token, {
+    method: "PUT",
+    body: payload,
+  });
+}
+
+export function fetchAdminImportHistory(
+  token: string,
+  signal?: AbortSignal
+): Promise<{ batches: AdminDataImportBatch[] }> {
+  return authorizedJsonRequest<{ batches: AdminDataImportBatch[] }>("/admin/imports", token, { signal });
+}
+
+export async function uploadAdminDatasetImport(
+  token: string,
+  params: {
+    file: File;
+    datasetFormat: ImportDatasetFormat;
+    sourceName: string;
+    sourceUrl?: string;
+    licence?: string;
+  }
+): Promise<AdminDatasetImportResponse> {
+  const url = `${API_CONFIG.apiRoot}/admin/imports`;
+  const formData = new FormData();
+  formData.append("file", params.file);
+  formData.append("dataset_format", params.datasetFormat);
+  formData.append("source_name", params.sourceName);
+  if (params.sourceUrl?.trim()) {
+    formData.append("source_url", params.sourceUrl.trim());
+  }
+  if (params.licence?.trim()) {
+    formData.append("licence", params.licence.trim());
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    });
+  } catch {
+    throw new ApiError(
+      `Unable to reach the backend API at ${API_CONFIG.baseUrl}. Verify the FastAPI server is running.`,
+      0,
+      url
+    );
+  }
+
+  if (!response.ok) {
+    const detail = await parseErrorDetail(response, "Dataset import failed.");
+    throw new ApiError(detail, response.status, url);
+  }
+
+  return (await response.json()) as AdminDatasetImportResponse;
 }

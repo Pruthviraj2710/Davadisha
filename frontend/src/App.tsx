@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
+import { AdminDashboardPage } from "@/pages/AdminDashboardPage";
 import { ComparisonPage } from "@/pages/ComparisonPage";
 import { HomePage } from "@/pages/HomePage";
 import { MedicineDetailsPage } from "@/pages/MedicineDetailsPage";
@@ -17,6 +18,7 @@ export function App() {
         <Route path="/medicines/:id" element={<MedicineDetailsPage />} />
         <Route path="/medicines/:id/compare" element={<ComparisonPage />} />
         <Route path="/savings" element={<SavingsDashboardPage />} />
+        <Route path="/admin" element={<AdminDashboardPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

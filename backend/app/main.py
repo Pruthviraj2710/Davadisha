@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.api import medicines_router, prescriptions_router, savings_router
+from app.api import admin_router, auth_router, medicines_router, prescriptions_router, savings_router
 from app.core.config import get_settings
 from app.core.database import check_database_connection, engine, get_db
 
@@ -33,6 +33,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth_router, prefix=settings.API_V1_PREFIX)
+app.include_router(admin_router, prefix=settings.API_V1_PREFIX)
 app.include_router(medicines_router, prefix=settings.API_V1_PREFIX)
 app.include_router(prescriptions_router, prefix=settings.API_V1_PREFIX)
 app.include_router(savings_router, prefix=settings.API_V1_PREFIX)

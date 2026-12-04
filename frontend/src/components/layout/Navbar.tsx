@@ -89,6 +89,11 @@ export function Navbar() {
                   Savings Dashboard
                 </NavLink>
               </li>
+              <li>
+                <NavLink to="/admin" className={navLinkClass}>
+                  Admin
+                </NavLink>
+              </li>
             </ul>
           </nav>
 
@@ -130,6 +135,11 @@ export function Navbar() {
             <li>
               <NavLink to="/savings" className={navLinkClass} onClick={() => setMobileOpen(false)}>
                 Savings Dashboard
+              </NavLink>
+            </li>
+            <li>
+              <NavLink to="/admin" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                Admin
               </NavLink>
             </li>
           </ul>

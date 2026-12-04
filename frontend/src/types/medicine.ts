@@ -344,3 +344,152 @@ export interface SavingsDashboardResponse {
   has_any_history: boolean;
   storage_note: string;
 }
+
+export interface AuthUser {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+  is_active: boolean;
+  created_at: string | null;
+}
+
+export interface LoginTokenResponse {
+  access_token: string;
+  token_type: string;
+  expires_in_seconds: number;
+  user: AuthUser;
+}
+
+export type AdminQualityFilter =
+  | "all"
+  | "missing_composition"
+  | "missing_pack"
+  | "unverified_price"
+  | "pending_review_price"
+  | "verified_price"
+  | "missing_price"
+  | "discontinued";
+
+export type VerificationStatus = "verified" | "unverified" | "pending_review" | "deprecated";
+
+export type ImportDatasetFormat = "indian_medicine_catalog" | "jan_aushadhi_pmbi";
+
+export interface AdminDataImportBatch {
+  id: number;
+  source_name: string;
+  file_name: string;
+  records_total: number;
+  records_inserted: number;
+  records_skipped: number;
+  status: string;
+  imported_by: number | null;
+  imported_at: string;
+}
+
+export interface AdminAuditLogEntry {
+  id: number;
+  user_id: number | null;
+  user_email: string | null;
+  entity_type: string;
+  entity_id: number;
+  action: string;
+  changes_payload: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface AdminOverviewResponse {
+  total_medicines: number;
+  branded_count: number;
+  generic_count: number;
+  jan_aushadhi_count: number;
+  discontinued_count: number;
+  total_manufacturers: number;
+  total_ingredients: number;
+  missing_composition_count: number;
+  missing_dosage_form_count: number;
+  missing_pack_info_count: number;
+  verified_prices_count: number;
+  unverified_prices_count: number;
+  pending_review_prices_count: number;
+  missing_price_count: number;
+  recent_import_batches: AdminDataImportBatch[];
+  recent_audit_logs: AdminAuditLogEntry[];
+}
+
+export interface AdminMedicineRow extends MedicineSummary {
+  has_complete_composition: boolean;
+  composition_issue: string | null;
+  sources: MedicineSourceItem[];
+  updated_at: string | null;
+}
+
+export interface AdminMedicineDetail extends AdminMedicineRow {
+  prices: MedicinePriceItem[];
+  created_at: string | null;
+}
+
+export interface AdminMedicineListResponse {
+  query: string;
+  total: number;
+  page: number;
+  limit: number;
+  items: AdminMedicineRow[];
+}
+
+export interface AdminIngredientInput {
+  ingredient_name: string;
+  raw_strength_text?: string | null;
+  ingredient_strength?: number | string | null;
+  strength_unit?: string | null;
+}
+
+export interface AdminPriceUpdatePayload {
+  mrp?: number | string | null;
+  selling_price?: number | string | null;
+  currency?: string;
+  source: string;
+  source_url?: string | null;
+  source_reference?: string | null;
+  verification_status: VerificationStatus;
+  mark_verified: boolean;
+  last_updated?: string | null;
+}
+
+export interface AdminMedicineCreatePayload {
+  brand_name: string;
+  category: MedicineCategory;
+  jan_aushadhi_code?: string | null;
+  manufacturer_name?: string | null;
+  dosage_form?: string | null;
+  route?: string | null;
+  pack_size?: number | string | null;
+  pack_unit?: string | null;
+  pack_label?: string | null;
+  is_discontinued: boolean;
+  ingredients: AdminIngredientInput[];
+  initial_price?: AdminPriceUpdatePayload | null;
+}
+
+export interface AdminMedicineUpdatePayload {
+  brand_name: string;
+  category: MedicineCategory;
+  jan_aushadhi_code?: string | null;
+  manufacturer_name?: string | null;
+  dosage_form?: string | null;
+  route?: string | null;
+  pack_size?: number | string | null;
+  pack_unit?: string | null;
+  pack_label?: string | null;
+  is_discontinued: boolean;
+  ingredients: AdminIngredientInput[];
+}
+
+export interface AdminDatasetImportResponse {
+  batch: AdminDataImportBatch;
+  dataset_format: ImportDatasetFormat;
+  duplicate_count: number;
+  invalid_row_count: number;
+  prices_verification_status: string;
+  sample_errors: string[];
+}
