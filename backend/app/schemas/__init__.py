@@ -12,12 +12,22 @@ from app.schemas.medicine import (
     MedicineSummaryResponse,
     PopularCategoryResponse,
 )
+from app.schemas.prescription import (
+    ExtractedMedicineCandidateResponse,
+    MatchedMedicineEntryResponse,
+    PrescriptionMatchRequest,
+    PrescriptionMatchResponse,
+    PrescriptionUploadResponse,
+    UnmatchedMedicineEntryResponse,
+)
 
 __all__ = [
     "CategoriesResponse",
     "ExcludedCandidateResponse",
+    "ExtractedMedicineCandidateResponse",
     "IngredientComparisonResponse",
     "ManufacturerResponse",
+    "MatchedMedicineEntryResponse",
     "MedicineAlternativesResponse",
     "MedicineDetailResponse",
     "MedicineIngredientResponse",
@@ -26,4 +36,8 @@ __all__ = [
     "MedicineSourceResponse",
     "MedicineSummaryResponse",
     "PopularCategoryResponse",
+    "PrescriptionMatchRequest",
+    "PrescriptionMatchResponse",
+    "PrescriptionUploadResponse",
+    "UnmatchedMedicineEntryResponse",
 ]
