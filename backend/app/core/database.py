@@ -1,6 +1,6 @@
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import get_settings
@@ -10,6 +10,17 @@ settings = get_settings()
 engine = create_engine(
     settings.DATABASE_URL,
     pool_pre_ping=True,
+    pool_size=5,
+    max_overflow=5,
+    pool_timeout=10,
+    pool_recycle=300,
+    connect_args={
+        "connect_timeout": 8,
+        "keepalives": 1,
+        "keepalives_idle": 30,
+        "keepalives_interval": 10,
+        "keepalives_count": 3,
+    },
     future=True,
 )
 
@@ -26,9 +37,18 @@ class Base(DeclarativeBase):
 
 
 def get_db() -> Generator[Session, None, None]:
-    """Provide a transactional SQLAlchemy session per request."""
+    """Provide a transactional SQLAlchemy session per FastAPI request."""
     db = SessionLocal()
     try:
         yield db
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()
+
+
+def check_database_connection(db: Session) -> bool:
+    """Execute a lightweight query to verify live PostgreSQL connectivity."""
+    result = db.execute(text("SELECT 1")).scalar_one()
+    return result == 1
