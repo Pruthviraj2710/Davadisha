@@ -20,9 +20,23 @@ from app.schemas.prescription import (
     PrescriptionUploadResponse,
     UnmatchedMedicineEntryResponse,
 )
+from app.schemas.savings import (
+    AppliedSavingsFiltersResponse,
+    ComparedMedicineFilterOptionResponse,
+    ComparisonMedicineSnapshotResponse,
+    CostSummaryResponse,
+    MonthlySavingsBucketResponse,
+    RecordComparisonRequest,
+    SavedComparisonRecordResponse,
+    SavingsDashboardResponse,
+)
 
 __all__ = [
+    "AppliedSavingsFiltersResponse",
     "CategoriesResponse",
+    "ComparedMedicineFilterOptionResponse",
+    "ComparisonMedicineSnapshotResponse",
+    "CostSummaryResponse",
     "ExcludedCandidateResponse",
     "ExtractedMedicineCandidateResponse",
     "IngredientComparisonResponse",
@@ -35,9 +49,13 @@ __all__ = [
     "MedicineSearchResponse",
     "MedicineSourceResponse",
     "MedicineSummaryResponse",
+    "MonthlySavingsBucketResponse",
     "PopularCategoryResponse",
     "PrescriptionMatchRequest",
     "PrescriptionMatchResponse",
     "PrescriptionUploadResponse",
+    "RecordComparisonRequest",
+    "SavedComparisonRecordResponse",
+    "SavingsDashboardResponse",
     "UnmatchedMedicineEntryResponse",
 ]

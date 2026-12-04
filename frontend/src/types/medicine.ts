@@ -264,3 +264,83 @@ export interface PrescriptionMatchResponse {
   unmatched_names: UnmatchedMedicineEntry[];
   warnings: string[];
 }
+
+export interface ComparisonMedicineSnapshot {
+  medicine_id: number;
+  brand_name: string;
+  category: MedicineCategory;
+  manufacturer_name: string | null;
+  dosage_form: string | null;
+  strength: string | null;
+  pack_size: string | number | null;
+  pack_unit: string | null;
+  pack_label: string | null;
+  effective_price: string | number;
+  unit_price: string | number;
+  currency: string;
+  source: string | null;
+  source_url: string | null;
+  last_updated: string | null;
+  verified: boolean;
+  verification_status: string | null;
+}
+
+export interface SavedComparisonRecord {
+  id: number;
+  compared_at: string;
+  classification: MatchClassification;
+  pack_size_differs: boolean;
+  pack_size_note: string | null;
+  currency: string;
+  original_medicine: ComparisonMedicineSnapshot;
+  alternative_medicine: ComparisonMedicineSnapshot;
+  original_pack_cost: string | number;
+  alternative_comparable_cost: string | number;
+  savings_per_unit: string | number;
+  estimated_savings: string | number;
+  savings_percentage: string | number;
+}
+
+export interface CostSummary {
+  currency: string;
+  original_total_cost: string | number;
+  alternative_total_cost: string | number;
+  net_savings: string | number;
+  average_savings_percentage: string | number | null;
+}
+
+export interface MonthlySavingsBucket {
+  month: string;
+  label: string;
+  comparison_count: number;
+  original_cost: string | number;
+  alternative_cost: string | number;
+  estimated_savings: string | number;
+}
+
+export interface ComparedMedicineFilterOption {
+  medicine_id: number;
+  brand_name: string;
+  category: MedicineCategory;
+}
+
+export interface AppliedSavingsFilters {
+  date_from: string | null;
+  date_to: string | null;
+  medicine: string | null;
+  verified_alternative_only: boolean;
+}
+
+export interface SavingsDashboardResponse {
+  total_estimated_savings: string | number;
+  total_medicines_compared: number;
+  total_comparisons: number;
+  verified_alternative_comparisons: number;
+  cost_summary: CostSummary;
+  monthly_savings: MonthlySavingsBucket[];
+  recent_comparisons: SavedComparisonRecord[];
+  available_medicines: ComparedMedicineFilterOption[];
+  filters: AppliedSavingsFilters;
+  has_any_history: boolean;
+  storage_note: string;
+}

@@ -6,6 +6,8 @@ import type {
   PopularCategoryItem,
   PrescriptionMatchResponse,
   PrescriptionUploadResponse,
+  SavedComparisonRecord,
+  SavingsDashboardResponse,
 } from "@/types/medicine";
 
 const RAW_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000").replace(/\/+$/, "");
@@ -213,4 +215,78 @@ export async function rematchPrescriptionNames(
   }
 
   return (await response.json()) as PrescriptionMatchResponse;
+}
+
+export interface SavingsDashboardFilters {
+  dateFrom?: string;
+  dateTo?: string;
+  medicine?: string;
+  verifiedAlternativeOnly?: boolean;
+  limit?: number;
+}
+
+export function fetchSavingsDashboard(
+  filters: SavingsDashboardFilters = {},
+  signal?: AbortSignal
+): Promise<SavingsDashboardResponse> {
+  const search = new URLSearchParams();
+  if (filters.dateFrom) {
+    search.set("date_from", filters.dateFrom);
+  }
+  if (filters.dateTo) {
+    search.set("date_to", filters.dateTo);
+  }
+  if (filters.medicine && filters.medicine.trim()) {
+    search.set("medicine", filters.medicine.trim());
+  }
+  if (filters.verifiedAlternativeOnly) {
+    search.set("verified_alternative_only", "true");
+  }
+  if (filters.limit) {
+    search.set("limit", String(filters.limit));
+  }
+  const qs = search.toString();
+  return requestJson<SavingsDashboardResponse>(`/savings/dashboard${qs ? `?${qs}` : ""}`, signal);
+}
+
+export async function recordMedicineComparison(
+  referenceMedicineId: number,
+  alternativeMedicineId: number
+): Promise<SavedComparisonRecord> {
+  const url = `${API_CONFIG.apiRoot}/savings/comparisons`;
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        reference_medicine_id: referenceMedicineId,
+        alternative_medicine_id: alternativeMedicineId,
+      }),
+    });
+  } catch {
+    throw new ApiError(
+      `Unable to reach the backend API at ${API_CONFIG.baseUrl}. Verify the FastAPI server is running.`,
+      0,
+      url
+    );
+  }
+
+  if (!response.ok) {
+    let detail = response.statusText || "Failed to save comparison record.";
+    try {
+      const body = (await response.json()) as { detail?: string };
+      if (body?.detail) {
+        detail = body.detail;
+      }
+    } catch {
+      // Ignore non-JSON body
+    }
+    throw new ApiError(detail, response.status, url);
+  }
+
+  return (await response.json()) as SavedComparisonRecord;
 }

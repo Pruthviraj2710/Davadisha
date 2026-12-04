@@ -84,6 +84,11 @@ export function Navbar() {
                   Prescription OCR
                 </NavLink>
               </li>
+              <li>
+                <NavLink to="/savings" className={navLinkClass}>
+                  Savings Dashboard
+                </NavLink>
+              </li>
             </ul>
           </nav>
 
@@ -120,6 +125,11 @@ export function Navbar() {
             <li>
               <NavLink to="/prescription" className={navLinkClass} onClick={() => setMobileOpen(false)}>
                 Prescription OCR
+              </NavLink>
+            </li>
+            <li>
+              <NavLink to="/savings" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                Savings Dashboard
               </NavLink>
             </li>
           </ul>

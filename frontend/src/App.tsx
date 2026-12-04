@@ -4,6 +4,7 @@ import { ComparisonPage } from "@/pages/ComparisonPage";
 import { HomePage } from "@/pages/HomePage";
 import { MedicineDetailsPage } from "@/pages/MedicineDetailsPage";
 import { PrescriptionUploadPage } from "@/pages/PrescriptionUploadPage";
+import { SavingsDashboardPage } from "@/pages/SavingsDashboardPage";
 import { SearchResultsPage } from "@/pages/SearchResultsPage";
 
 export function App() {
@@ -15,6 +16,7 @@ export function App() {
         <Route path="/prescription" element={<PrescriptionUploadPage />} />
         <Route path="/medicines/:id" element={<MedicineDetailsPage />} />
         <Route path="/medicines/:id/compare" element={<ComparisonPage />} />
+        <Route path="/savings" element={<SavingsDashboardPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
