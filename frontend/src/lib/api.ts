@@ -15,6 +15,7 @@ import type {
   MedicineComparisonResponse,
   MedicineDetailResponse,
   MedicineSearchResponse,
+  MedicineSuggestionsResponse,
   PopularCategoryItem,
   PrescriptionMatchResponse,
   PrescriptionUploadResponse,
@@ -162,6 +163,17 @@ export function searchMedicines(
   search.set("page", String(params.page ?? 1));
   search.set("limit", String(params.limit ?? 20));
   return requestJson<MedicineSearchResponse>(`/medicines/search?${search.toString()}`, signal);
+}
+
+export function fetchMedicineSuggestions(
+  query: string,
+  limit = 8,
+  signal?: AbortSignal
+): Promise<MedicineSuggestionsResponse> {
+  const search = new URLSearchParams();
+  search.set("q", query.trim());
+  search.set("limit", String(Math.min(Math.max(limit, 1), 8)));
+  return requestJson<MedicineSuggestionsResponse>(`/medicines/suggestions?${search.toString()}`, signal);
 }
 
 export function fetchMedicineDetail(

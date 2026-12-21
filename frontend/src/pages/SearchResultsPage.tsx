@@ -9,18 +9,21 @@ import { EmptyStateCard, ErrorStateCard, LoadingCardGrid } from "@/components/me
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useLanguage } from "@/i18n";
+import { formatLocalizedNumber, getLocalizedApiErrorMessage } from "@/i18n/helpers";
 import { searchMedicines } from "@/lib/api";
 import { formatCompositionLine } from "@/lib/format";
 import type { MedicineSearchResponse } from "@/types/medicine";
 
-const CATEGORY_FILTERS = [
-  { value: "all", label: "All Sources" },
-  { value: "jan_aushadhi", label: "Jan Aushadhi (PMBI)" },
-  { value: "generic", label: "Generic" },
-  { value: "branded", label: "Branded" },
+const CATEGORY_FILTER_KEYS = [
+  { value: "all", labelKey: "category.all" as const },
+  { value: "jan_aushadhi", labelKey: "category.jan_aushadhi" as const },
+  { value: "generic", labelKey: "category.generic" as const },
+  { value: "branded", labelKey: "category.branded" as const },
 ];
 
 export function SearchResultsPage() {
+  const { intlLocale, t } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") ?? "";
   const category = searchParams.get("category") ?? "all";
@@ -59,8 +62,11 @@ export function SearchResultsPage() {
 
   useEffect(() => {
     document.title = query.trim()
-      ? `Search: ${query.trim()} | DavaDisha`
-      : "Search Medicines | DavaDisha";
+      ? t("searchPage.pageTitleQuery", { query: query.trim() })
+      : t("searchPage.pageTitleDefault");
+  }, [query, t]);
+
+  useEffect(() => {
     const controller = new AbortController();
     runSearch(controller.signal);
     return () => controller.abort();
@@ -88,10 +94,10 @@ export function SearchResultsPage() {
       <div className="space-y-6">
         <div className="space-y-2">
           <h1 id="main-heading" tabIndex={-1} className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            Search Medicines
+            {t("searchPage.heading")}
           </h1>
           <p className="text-sm text-slate-600">
-            Search real imported records by brand name, Jan Aushadhi code, or active pharmaceutical ingredient.
+            {t("searchPage.subheading")}
           </p>
         </div>
 
@@ -100,15 +106,15 @@ export function SearchResultsPage() {
             <MedicineSearchBar
               initialQuery={query}
               onSearch={(q) => updateParams({ q, page: 1 })}
-              buttonLabel="Search"
+              buttonLabel={t("searchPage.searchButton")}
             />
 
             <fieldset aria-labelledby={filterLegendId} className="pt-1">
               <legend id={filterLegendId} className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-600">
-                Filter by catalog category
+                {t("searchPage.filterLegend")}
               </legend>
               <div className="flex flex-wrap gap-2">
-                {CATEGORY_FILTERS.map((opt) => {
+                {CATEGORY_FILTER_KEYS.map((opt) => {
                   const active = category === opt.value;
                   return (
                     <button
@@ -122,7 +128,7 @@ export function SearchResultsPage() {
                           : "min-h-[38px] rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       }
                     >
-                      {opt.label}
+                      {t(opt.labelKey)}
                     </button>
                   );
                 })}
@@ -133,8 +139,8 @@ export function SearchResultsPage() {
 
         {!query.trim() && (
           <EmptyStateCard
-            title="Enter a medicine or active ingredient"
-            description="Search for a branded drug (such as Dolo 650 or Augmentin 625) or an active salt (such as Paracetamol or Metformin) to view catalog results."
+            title={t("searchPage.emptyPromptTitle")}
+            description={t("searchPage.emptyPromptDesc")}
           />
         )}
 
@@ -142,36 +148,73 @@ export function SearchResultsPage() {
 
         {query.trim() && !loading && Boolean(error) && (
           <ErrorStateCard
-            title="Medicine search failed"
-            error={error}
+            title={t("searchPage.errorTitle")}
+            error={error ? getLocalizedApiErrorMessage(error, t) : error}
             onRetry={() => runSearch()}
           />
         )}
 
         {query.trim() && !loading && !error && data && data.items.length === 0 && (
-          <EmptyStateCard
-            title={`No medicines found for "${query.trim()}"`}
-            description="Try checking the spelling, searching by the primary active ingredient name, or resetting category filters."
-            actionLabel={category !== "all" ? "Reset filters" : undefined}
-            onAction={category !== "all" ? () => updateParams({ category: "all", page: 1 }) : undefined}
-          />
+          <div className="space-y-4">
+            {data.did_you_mean && data.did_you_mean.length > 0 && (
+              <section
+                aria-label={t("searchPage.didYouMeanPrompt")}
+                className="rounded-xl border border-amber-200 bg-amber-50/80 p-4 sm:p-5"
+              >
+                <p className="text-sm font-semibold text-amber-950">{t("searchPage.didYouMeanPrompt")}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {data.did_you_mean.map((hint) => (
+                    <button
+                      key={`${hint.kind}-${hint.text}`}
+                      type="button"
+                      onClick={() => updateParams({ q: hint.text, page: 1 })}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-amber-300 bg-white px-3.5 py-2 text-sm font-semibold text-teal-800 shadow-xs transition hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                    >
+                      <span>{hint.label}</span>
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">
+                        {hint.kind === "ingredient" ? t("searchBar.kindIngredient") : t("searchBar.kindBrand")}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2.5 text-xs text-amber-900">{t("searchPage.didYouMeanSafety")}</p>
+              </section>
+            )}
+            <EmptyStateCard
+              title={t("searchPage.noResultsTitle", { query: query.trim() })}
+              description={t("searchPage.noResultsDesc")}
+              actionLabel={category !== "all" ? t("common.resetFilters") : undefined}
+              onAction={category !== "all" ? () => updateParams({ category: "all", page: 1 }) : undefined}
+            />
+          </div>
         )}
 
         {query.trim() && !loading && !error && data && data.items.length > 0 && (
-          <section aria-label="Search results" className="space-y-4">
+          <section aria-label={t("searchPage.resultsAria")} className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600" role="status">
               <p>
-                Showing <strong className="text-slate-900 tabular-nums">{data.items.length}</strong> of{" "}
-                <strong className="text-slate-900 tabular-nums">{data.total.toLocaleString("en-IN")}</strong> matches
-                for <strong className="text-slate-900">&ldquo;{data.query}&rdquo;</strong>
+                {t("searchPage.showingPrefix")}{" "}
+                <strong className="text-slate-900 tabular-nums">
+                  {formatLocalizedNumber(data.items.length, intlLocale)}
+                </strong>{" "}
+                {t("searchPage.showingOf")}{" "}
+                <strong className="text-slate-900 tabular-nums">
+                  {formatLocalizedNumber(data.total, intlLocale)}
+                </strong>{" "}
+                {t("searchPage.showingMatchesFor")}{" "}
+                <strong className="text-slate-900">&ldquo;{data.query}&rdquo;</strong>
               </p>
-              <span className="text-xs text-slate-500 tabular-nums">Page {data.page}</span>
+              <span className="text-xs text-slate-500 tabular-nums">
+                {t("common.pageNum", { page: formatLocalizedNumber(data.page, intlLocale) })}
+              </span>
             </div>
 
             <div className="grid gap-4">
               {data.items.map((med) => {
-                const mfgName = med.manufacturer?.name ?? med.manufacturer_name ?? "Manufacturer unavailable";
-                const composition = formatCompositionLine(med.ingredients, med.composition_summary);
+                const mfgName = med.manufacturer?.name ?? med.manufacturer_name ?? t("common.manufacturerUnavailable");
+                const rawComp = formatCompositionLine(med.ingredients, med.composition_summary);
+                const composition =
+                  rawComp === "Composition unavailable" ? t("common.compositionUnavailable") : rawComp;
                 return (
                   <Card key={med.id} className="transition-colors hover:border-emerald-300">
                     <CardHeader className="pb-3">
@@ -197,7 +240,7 @@ export function SearchResultsPage() {
 
                         <div className="flex flex-wrap items-center gap-2">
                           <CategoryBadge category={med.category} />
-                          {med.is_discontinued && <Badge variant="amber">Discontinued</Badge>}
+                          {med.is_discontinued && <Badge variant="amber">{t("common.discontinued")}</Badge>}
                         </div>
                       </div>
                     </CardHeader>
@@ -207,21 +250,23 @@ export function SearchResultsPage() {
                         <div>
                           <dt className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
                             <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Composition</span>
+                            <span>{t("searchPage.composition")}</span>
                           </dt>
                           <dd className="mt-1 font-medium text-slate-900">{composition}</dd>
                         </div>
                         <div>
-                          <dt className="text-xs font-medium text-slate-500">Strength</dt>
-                          <dd className="mt-1 font-medium text-slate-900">{med.strength || "Strength unavailable"}</dd>
+                          <dt className="text-xs font-medium text-slate-500">{t("searchPage.strength")}</dt>
+                          <dd className="mt-1 font-medium text-slate-900">
+                            {med.strength || t("common.strengthUnavailable")}
+                          </dd>
                         </div>
                         <div>
                           <dt className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
                             <Pill className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Dosage Form</span>
+                            <span>{t("searchPage.dosageForm")}</span>
                           </dt>
                           <dd className="mt-1 font-medium text-slate-900">
-                            {med.dosage_form || "Dosage form unavailable"}
+                            {med.dosage_form || t("common.dosageFormUnavailable")}
                             {med.route ? ` (${med.route})` : ""}
                           </dd>
                         </div>
@@ -229,20 +274,23 @@ export function SearchResultsPage() {
 
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <p className="text-xs text-slate-600">
-                          Pack: <span className="font-medium text-slate-800">{med.pack_label || "Unavailable"}</span>
+                          {t("searchPage.pack")}{" "}
+                          <span className="font-medium text-slate-800">
+                            {med.pack_label || t("common.unavailable")}
+                          </span>
                         </p>
                         <div className="flex flex-wrap gap-2">
                           <Link
                             to={`/medicines/${med.id}`}
                             className="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
                           >
-                            Medicine Details
+                            {t("searchPage.medicineDetails")}
                           </Link>
                           <Link
                             to={`/medicines/${med.id}/compare`}
                             className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
                           >
-                            <span>Compare Alternatives</span>
+                            <span>{t("searchPage.compareAlternatives")}</span>
                             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                           </Link>
                         </div>
@@ -254,17 +302,20 @@ export function SearchResultsPage() {
             </div>
 
             {data.total > data.limit && (
-              <div className="flex items-center justify-between border-t border-slate-200 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4">
                 <Button
                   variant="outline"
                   size="sm"
                   disabled={page <= 1}
                   onClick={() => updateParams({ page: page - 1 })}
                 >
-                  Previous page
+                  {t("common.previousPage")}
                 </Button>
                 <span className="text-xs text-slate-600 tabular-nums">
-                  Page {page} of {Math.ceil(data.total / data.limit)}
+                  {t("common.pageOf", {
+                    page: formatLocalizedNumber(page, intlLocale),
+                    total: formatLocalizedNumber(Math.ceil(data.total / data.limit), intlLocale),
+                  })}
                 </span>
                 <Button
                   variant="outline"
@@ -272,7 +323,7 @@ export function SearchResultsPage() {
                   disabled={page * data.limit >= data.total}
                   onClick={() => updateParams({ page: page + 1 })}
                 >
-                  Next page
+                  {t("common.nextPage")}
                 </Button>
               </div>
             )}

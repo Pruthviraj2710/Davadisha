@@ -73,12 +73,37 @@ export interface MedicineSummary {
   current_price?: MedicinePriceItem | null;
 }
 
+export interface SpellingSuggestionItem {
+  text: string;
+  label: string;
+  kind: "brand" | "ingredient";
+}
+
+export interface MedicineSuggestionItem {
+  id: number;
+  name: string;
+  composition: string | null;
+  strength: string | null;
+  dosage_form: string | null;
+  category: string;
+  is_discontinued: boolean;
+  match_type: "exact" | "prefix" | "substring" | "fuzzy";
+}
+
+export interface MedicineSuggestionsResponse {
+  query: string;
+  limit: number;
+  suggestions: MedicineSuggestionItem[];
+  did_you_mean: SpellingSuggestionItem[];
+}
+
 export interface MedicineSearchResponse {
   query: string;
   total: number;
   page: number;
   limit: number;
   items: MedicineSummary[];
+  did_you_mean?: SpellingSuggestionItem[];
 }
 
 export interface PopularCategoryItem {
