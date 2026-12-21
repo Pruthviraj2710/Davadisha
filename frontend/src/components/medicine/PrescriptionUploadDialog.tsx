@@ -3,6 +3,7 @@ import { useEffect, useId, useRef } from "react";
 import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/i18n";
 
 interface PrescriptionUploadDialogProps {
   open: boolean;
@@ -10,6 +11,7 @@ interface PrescriptionUploadDialogProps {
 }
 
 export function PrescriptionUploadDialog({ open, onClose }: PrescriptionUploadDialogProps) {
+  const { t } = useLanguage();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -43,35 +45,33 @@ export function PrescriptionUploadDialog({ open, onClose }: PrescriptionUploadDi
             </div>
             <div>
               <h2 id={titleId} className="text-lg font-semibold text-slate-900">
-                Prescription Upload Entry Point
+                {t("previewDialog.title")}
               </h2>
-              <p className="text-xs text-slate-600">Milestone preview — OCR extraction coming next</p>
+              <p className="text-xs text-slate-600">{t("previewDialog.noteTitle")}</p>
             </div>
           </div>
-          <Button variant="ghost" size="sm" aria-label="Close dialog" onClick={onClose}>
+          <Button variant="ghost" size="sm" aria-label={t("previewDialog.closeAria")} onClick={onClose}>
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
 
         <p className="text-sm leading-relaxed text-slate-700">
-          Automated prescription OCR scanning and medicine extraction are reserved for the next development
-          milestone. No prescription image is uploaded or processed from this preview yet.
+          {t("previewDialog.description")}
         </p>
         <p className="text-sm leading-relaxed text-slate-700">
-          You can search directly by the medicine brand name or active salt printed on your prescription to
-          review exact-composition alternatives.
+          {t("previewDialog.noteBody")}
         </p>
 
         <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose}>
-            Close
+            {t("common.close")}
           </Button>
           <Link
             to="/search"
             onClick={onClose}
             className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800"
           >
-            Go to Medicine Search
+            {t("previewDialog.goToSearch")}
           </Link>
         </div>
       </div>

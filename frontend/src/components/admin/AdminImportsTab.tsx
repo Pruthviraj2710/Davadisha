@@ -8,8 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ApiError } from "@/lib/api";
-import { formatDate } from "@/lib/format";
+import { useLanguage } from "@/i18n";
+import {
+  formatLocalizedDate,
+  formatLocalizedNumber,
+  getLocalizedApiErrorMessage,
+  getLocalizedVerificationLabel,
+} from "@/i18n/helpers";
 import type {
   AdminDataImportBatch,
   AdminDatasetImportResponse,
@@ -29,6 +34,7 @@ export function AdminImportsTab({
     licence?: string;
   }) => Promise<AdminDatasetImportResponse>;
 }) {
+  const { intlLocale, t } = useLanguage();
   const formatId = useId();
   const sourceNameId = useId();
   const sourceUrlId = useId();
@@ -52,15 +58,15 @@ export function AdminImportsTab({
     setFormError(null);
 
     if (!selectedFile) {
-      setFormError("Select a UTF-8 CSV file before importing.");
+      setFormError(t("adminImports.errSelectCsv"));
       return;
     }
     if (!selectedFile.name.toLowerCase().endsWith(".csv")) {
-      setFormError("Only .csv files are accepted.");
+      setFormError(t("adminImports.errOnlyCsv"));
       return;
     }
     if (!sourceName.trim() || sourceName.trim().length < 2) {
-      setFormError("Source name is required for dataset provenance.");
+      setFormError(t("adminImports.errSourceRequired"));
       return;
     }
     setConfirmOpen(true);
@@ -82,7 +88,7 @@ export function AdminImportsTab({
       setConfirmOpen(false);
     } catch (err) {
       setConfirmOpen(false);
-      setFormError(err instanceof ApiError || err instanceof Error ? err.message : "CSV import failed.");
+      setFormError(getLocalizedApiErrorMessage(err, t, t("adminImports.errImportFailed")));
     } finally {
       setSubmitting(false);
     }
@@ -94,11 +100,10 @@ export function AdminImportsTab({
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <FileSpreadsheet className="h-5 w-5 text-emerald-700" aria-hidden="true" />
-            <span>Import CSV Medicine Dataset</span>
+            <span>{t("adminImports.title")}</span>
           </CardTitle>
           <CardDescription>
-            Validate schema columns, prevent duplicate records via deterministic fingerprints, and track every batch in
-            PostgreSQL.
+            {t("adminImports.desc")}
           </CardDescription>
         </CardHeader>
 
@@ -107,10 +112,9 @@ export function AdminImportsTab({
             <div className="flex items-start gap-2.5">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
               <div>
-                <AlertTitle>Manual Verification Policy</AlertTitle>
+                <AlertTitle>{t("adminImports.policyTitle")}</AlertTitle>
                 <AlertDescription>
-                  Imported dataset prices are always saved as <strong>pending_review</strong> (`verified = false`). Admins
-                  must inspect and verify prices explicitly before marking them verified.
+                  {t("adminImports.policyBody")}
                 </AlertDescription>
               </div>
             </div>
@@ -118,7 +122,7 @@ export function AdminImportsTab({
 
           {formError && (
             <Alert variant="error" role="alert">
-              <AlertTitle>Import Rejected</AlertTitle>
+              <AlertTitle>{t("adminImports.importRejectedTitle")}</AlertTitle>
               <AlertDescription>{formError}</AlertDescription>
             </Alert>
           )}
@@ -129,14 +133,23 @@ export function AdminImportsTab({
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
                 <div className="space-y-1 text-xs">
                   <AlertTitle className="text-sm">
-                    Import Batch #{importResult.batch.id} Completed ({importResult.batch.file_name})
+                    {t("adminImports.batchTitle", {
+                      id: importResult.batch.id,
+                      file: importResult.batch.file_name,
+                    })}
                   </AlertTitle>
                   <AlertDescription>
-                    Total rows: <strong>{importResult.batch.records_total}</strong> &middot; Inserted:{" "}
-                    <strong>{importResult.batch.records_inserted}</strong> &middot; Duplicates skipped:{" "}
-                    <strong>{importResult.duplicate_count}</strong> &middot; Invalid rows:{" "}
-                    <strong>{importResult.invalid_row_count}</strong> &middot; Price status:{" "}
-                    <strong>{importResult.prices_verification_status}</strong>
+                    {t("adminImports.batchSummary", {
+                      total: formatLocalizedNumber(importResult.batch.records_total, intlLocale),
+                      inserted: formatLocalizedNumber(importResult.batch.records_inserted, intlLocale),
+                      duplicates: formatLocalizedNumber(importResult.duplicate_count, intlLocale),
+                      invalid: formatLocalizedNumber(importResult.invalid_row_count, intlLocale),
+                      status: getLocalizedVerificationLabel(
+                        importResult.prices_verification_status,
+                        t,
+                        importResult.prices_verification_status
+                      ),
+                    })}
                   </AlertDescription>
                   {importResult.sample_errors.length > 0 && (
                     <ul className="list-disc pl-4 pt-1 text-slate-700">
@@ -153,7 +166,7 @@ export function AdminImportsTab({
           <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <label htmlFor={formatId} className="block text-xs font-medium text-slate-700">
-                Dataset CSV Format
+                {t("adminImports.csvFormatLabel")}
               </label>
               <select
                 id={formatId}
@@ -162,54 +175,54 @@ export function AdminImportsTab({
                 className="flex min-h-[44px] w-full rounded-lg border border-input bg-white px-3 py-2 text-sm text-slate-900"
               >
                 <option value="indian_medicine_catalog">
-                  Indian Medicine Catalog (name, price(₹)/mrp, pack_size_label, short_composition1/2)
+                  {t("adminImports.formatIndianCatalog")}
                 </option>
                 <option value="jan_aushadhi_pmbi">
-                  PMBI Jan Aushadhi Rate Card (ja_code, name, composition, form, pack_qty, mrp_inr)
+                  {t("adminImports.formatJanAushadhi")}
                 </option>
               </select>
             </div>
 
             <div className="space-y-1.5">
               <label htmlFor={sourceNameId} className="block text-xs font-medium text-slate-700">
-                Source Name <span aria-hidden="true">*</span>
+                {t("adminImports.sourceNameLabel")} <span aria-hidden="true">*</span>
               </label>
               <Input
                 id={sourceNameId}
                 required
                 value={sourceName}
                 onChange={(e) => setSourceName(e.target.value)}
-                placeholder="e.g., PMBI State Rate Circular Dec 2026"
+                placeholder={t("adminImports.sourceNamePlaceholder")}
               />
             </div>
 
             <div className="space-y-1.5">
               <label htmlFor={sourceUrlId} className="block text-xs font-medium text-slate-700">
-                Source URL (optional)
+                {t("adminImports.sourceUrlLabel")}
               </label>
               <Input
                 id={sourceUrlId}
                 value={sourceUrl}
                 onChange={(e) => setSourceUrl(e.target.value)}
-                placeholder="https://..."
+                placeholder={t("adminImports.sourceUrlPlaceholder")}
               />
             </div>
 
             <div className="space-y-1.5">
               <label htmlFor={licenceId} className="block text-xs font-medium text-slate-700">
-                Licence / Attribution (optional)
+                {t("adminImports.licenceLabel")}
               </label>
               <Input
                 id={licenceId}
                 value={licence}
                 onChange={(e) => setLicence(e.target.value)}
-                placeholder="e.g., Public Government Rate Card"
+                placeholder={t("adminImports.licencePlaceholder")}
               />
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
               <label htmlFor={fileId} className="block text-xs font-medium text-slate-700">
-                CSV File (max 10 MB) <span aria-hidden="true">*</span>
+                {t("adminImports.csvFileLabel")} <span aria-hidden="true">*</span>
               </label>
               <Input
                 id={fileId}
@@ -222,7 +235,7 @@ export function AdminImportsTab({
             <div className="sm:col-span-2">
               <Button type="submit" disabled={submitting} className="min-h-[44px]">
                 <UploadCloud className="mr-2 h-4 w-4" aria-hidden="true" />
-                Validate &amp; Import Dataset
+                {t("adminImports.submitButton")}
               </Button>
             </div>
           </form>
@@ -231,27 +244,27 @@ export function AdminImportsTab({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Dataset Import Batch History</CardTitle>
-          <CardDescription>Complete import batch history stored in PostgreSQL.</CardDescription>
+          <CardTitle className="text-base">{t("adminImports.historyTitle")}</CardTitle>
+          <CardDescription>{t("adminImports.historyDesc")}</CardDescription>
         </CardHeader>
         <CardContent>
           {batches.length === 0 ? (
-            <p className="text-sm text-slate-500">No dataset import batches recorded yet.</p>
+            <p className="text-sm text-slate-500">{t("adminImports.noBatches")}</p>
           ) : (
             <div tabIndex={0} role="region" aria-labelledby={batchesCaptionId} className="overflow-x-auto rounded-lg border border-slate-200">
               <Table>
                 <caption id={batchesCaptionId} className="sr-only">
-                  Import batch audit history
+                  {t("adminImports.batchesCaption")}
                 </caption>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Batch ID</TableHead>
-                    <TableHead>Source &amp; File</TableHead>
-                    <TableHead>Total</TableHead>
-                    <TableHead>Inserted</TableHead>
-                    <TableHead>Skipped</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Imported At</TableHead>
+                    <TableHead>{t("adminImports.colBatchId")}</TableHead>
+                    <TableHead>{t("adminImports.colSourceFile")}</TableHead>
+                    <TableHead>{t("adminImports.colTotal")}</TableHead>
+                    <TableHead>{t("adminImports.colInserted")}</TableHead>
+                    <TableHead>{t("adminImports.colSkipped")}</TableHead>
+                    <TableHead>{t("adminImports.colStatus")}</TableHead>
+                    <TableHead>{t("adminImports.colImportedAt")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -262,16 +275,20 @@ export function AdminImportsTab({
                         <div className="font-semibold text-slate-900">{b.source_name}</div>
                         <div className="text-slate-500">{b.file_name}</div>
                       </TableCell>
-                      <TableCell className="text-xs tabular-nums">{b.records_total.toLocaleString("en-IN")}</TableCell>
-                      <TableCell className="text-xs font-semibold tabular-nums text-emerald-800">
-                        {b.records_inserted.toLocaleString("en-IN")}
+                      <TableCell className="text-xs tabular-nums">
+                        {formatLocalizedNumber(b.records_total, intlLocale)}
                       </TableCell>
-                      <TableCell className="text-xs tabular-nums">{b.records_skipped.toLocaleString("en-IN")}</TableCell>
+                      <TableCell className="text-xs font-semibold tabular-nums text-emerald-800">
+                        {formatLocalizedNumber(b.records_inserted, intlLocale)}
+                      </TableCell>
+                      <TableCell className="text-xs tabular-nums">
+                        {formatLocalizedNumber(b.records_skipped, intlLocale)}
+                      </TableCell>
                       <TableCell className="text-xs">
                         <Badge variant="emerald">{b.status}</Badge>
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-xs text-slate-600">
-                        {formatDate(b.imported_at)}
+                        {formatLocalizedDate(b.imported_at, intlLocale, t("common.dateUnavailable"))}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -284,9 +301,12 @@ export function AdminImportsTab({
 
       <ConfirmActionDialog
         open={confirmOpen}
-        title="Confirm CSV Dataset Import"
-        description={`Import "${selectedFile?.name ?? "selected file"}" under source "${sourceName.trim()}"? Duplicate fingerprints will be skipped and all newly imported prices will remain unverified (pending_review).`}
-        confirmLabel="Run Import"
+        title={t("adminImports.confirmTitle")}
+        description={t("adminImports.confirmDesc", {
+          file: selectedFile?.name ?? t("adminImports.selectedFileFallback"),
+          source: sourceName.trim(),
+        })}
+        confirmLabel={t("adminImports.confirmAction")}
         busy={submitting}
         onConfirm={handleConfirmImport}
         onCancel={() => setConfirmOpen(false)}

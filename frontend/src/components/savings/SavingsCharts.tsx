@@ -4,7 +4,9 @@ import { useId, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatCurrency, formatPercentage } from "@/lib/format";
+import { useLanguage } from "@/i18n";
+import { formatLocalizedCurrency, formatLocalizedNumber } from "@/i18n/helpers";
+import { formatPercentage } from "@/lib/format";
 import type { CostSummary, MonthlySavingsBucket } from "@/types/medicine";
 
 function toNumeric(value: string | number | null | undefined): number {
@@ -20,12 +22,14 @@ export function CostSummaryCard({
   summary: CostSummary;
   totalComparisons: number;
 }) {
+  const { intlLocale, t } = useLanguage();
   const originalCost = toNumeric(summary.original_total_cost);
   const alternativeCost = toNumeric(summary.alternative_total_cost);
   const netSavings = toNumeric(summary.net_savings);
   const maxBar = Math.max(originalCost, alternativeCost, 1);
   const originalPctWidth = Math.max((originalCost / maxBar) * 100, originalCost > 0 ? 4 : 0);
   const alternativePctWidth = Math.max((alternativeCost / maxBar) * 100, alternativeCost > 0 ? 4 : 0);
+  const formattedCount = formatLocalizedNumber(totalComparisons, intlLocale);
 
   return (
     <Card className="h-full">
@@ -34,15 +38,18 @@ export function CostSummaryCard({
           <div>
             <CardTitle className="flex items-center gap-2 text-lg">
               <TrendingDown className="h-5 w-5 text-emerald-700" aria-hidden="true" />
-              <span>Original vs Alternative Cost Summary</span>
+              <span>{t("charts.costSummaryTitle")}</span>
             </CardTitle>
             <CardDescription className="mt-1">
-              Pack-normalized cost comparison across {totalComparisons} explicit comparison
-              {totalComparisons === 1 ? "" : "s"}.
+              {totalComparisons === 1
+                ? t("charts.costSummaryDescSingle", { count: formattedCount })
+                : t("charts.costSummaryDescPlural", { count: formattedCount })}
             </CardDescription>
           </div>
           {summary.average_savings_percentage !== null && (
-            <Badge variant="emerald">{formatPercentage(summary.average_savings_percentage)} avg reduction</Badge>
+            <Badge variant="emerald">
+              {t("charts.avgReductionBadge", { pct: formatPercentage(summary.average_savings_percentage) })}
+            </Badge>
           )}
         </div>
       </CardHeader>
@@ -52,9 +59,14 @@ export function CostSummaryCard({
           <div className="space-y-3">
             <div>
               <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
-                <span className="font-medium text-slate-700">Original Prescribed Medicines</span>
+                <span className="font-medium text-slate-700">{t("charts.originalPrescribed")}</span>
                 <span className="font-semibold tabular-nums text-slate-900">
-                  {formatCurrency(summary.original_total_cost, summary.currency)}
+                  {formatLocalizedCurrency(
+                    summary.original_total_cost,
+                    summary.currency,
+                    intlLocale,
+                    t("common.unavailable")
+                  )}
                 </span>
               </div>
               <div className="h-4 w-full overflow-hidden rounded-full bg-slate-100">
@@ -67,9 +79,14 @@ export function CostSummaryCard({
 
             <div>
               <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
-                <span className="font-medium text-slate-700">Matched Exact Alternatives</span>
+                <span className="font-medium text-slate-700">{t("charts.matchedExact")}</span>
                 <span className="font-semibold tabular-nums text-emerald-800">
-                  {formatCurrency(summary.alternative_total_cost, summary.currency)}
+                  {formatLocalizedCurrency(
+                    summary.alternative_total_cost,
+                    summary.currency,
+                    intlLocale,
+                    t("common.unavailable")
+                  )}
                 </span>
               </div>
               <div className="h-4 w-full overflow-hidden rounded-full bg-emerald-50">
@@ -82,31 +99,41 @@ export function CostSummaryCard({
           </div>
 
           <figcaption className="text-xs text-slate-600">
-            Visual comparison of cumulative reference pack costs against normalized equivalent alternative costs.
+            {t("charts.costFigCaption")}
           </figcaption>
         </figure>
 
         <dl className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs">
           <div>
-            <dt className="text-slate-500">Original Cost</dt>
+            <dt className="text-slate-500">{t("charts.originalCost")}</dt>
             <dd className="mt-1 text-sm font-semibold tabular-nums text-slate-900">
-              {formatCurrency(summary.original_total_cost, summary.currency)}
+              {formatLocalizedCurrency(
+                summary.original_total_cost,
+                summary.currency,
+                intlLocale,
+                t("common.unavailable")
+              )}
             </dd>
           </div>
           <div>
-            <dt className="text-slate-500">Alternative Cost</dt>
+            <dt className="text-slate-500">{t("charts.alternativeCost")}</dt>
             <dd className="mt-1 text-sm font-semibold tabular-nums text-slate-900">
-              {formatCurrency(summary.alternative_total_cost, summary.currency)}
+              {formatLocalizedCurrency(
+                summary.alternative_total_cost,
+                summary.currency,
+                intlLocale,
+                t("common.unavailable")
+              )}
             </dd>
           </div>
           <div>
-            <dt className="text-slate-500">Net Savings</dt>
+            <dt className="text-slate-500">{t("charts.netSavings")}</dt>
             <dd
               className={`mt-1 text-sm font-bold tabular-nums ${
                 netSavings >= 0 ? "text-emerald-800" : "text-slate-700"
               }`}
             >
-              {formatCurrency(summary.net_savings, summary.currency)}
+              {formatLocalizedCurrency(summary.net_savings, summary.currency, intlLocale, t("common.unavailable"))}
             </dd>
           </div>
         </dl>
@@ -122,6 +149,7 @@ export function MonthlySavingsChart({
   buckets: MonthlySavingsBucket[];
   currency?: string;
 }) {
+  const { intlLocale, t } = useLanguage();
   const titleId = useId();
   const tableCaptionId = useId();
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
@@ -162,10 +190,10 @@ export function MonthlySavingsChart({
           <div>
             <CardTitle className="flex items-center gap-2 text-lg">
               <BarChart3 className="h-5 w-5 text-emerald-700" aria-hidden="true" />
-              <span>Monthly Realized Savings</span>
+              <span>{t("charts.monthlyTitle")}</span>
             </CardTitle>
             <CardDescription className="mt-1">
-              Grouped strictly by calendar month from real saved comparison timestamps.
+              {t("charts.monthlyDesc")}
             </CardDescription>
           </div>
 
@@ -176,7 +204,7 @@ export function MonthlySavingsChart({
               aria-expanded={showTable}
               className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
-              <span>{showTable ? "Hide data table" : "View data table"}</span>
+              <span>{showTable ? t("charts.hideDataTable") : t("charts.showDataTable")}</span>
               {showTable ? (
                 <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
@@ -190,22 +218,22 @@ export function MonthlySavingsChart({
       <CardContent className="space-y-4">
         {buckets.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-10 text-center text-sm text-slate-600">
-            No dated comparison records match the current filters. Monthly bars appear once real comparisons exist.
+            {t("charts.emptyMonthly")}
           </div>
         ) : (
           <figure className="space-y-4">
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-slate-400" aria-hidden="true" />
-                Original Cost
+                {t("charts.originalCost")}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-emerald-700" aria-hidden="true" />
-                Alternative Cost
+                {t("charts.alternativeCost")}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-emerald-300 ring-1 ring-emerald-600" aria-hidden="true" />
-                Estimated Savings
+                {t("charts.estimatedSavings")}
               </span>
             </div>
 
@@ -217,8 +245,9 @@ export function MonthlySavingsChart({
                 className="h-56 min-w-[440px] w-full"
               >
                 <title id={titleId}>
-                  Monthly medicine cost and estimated savings chart across {buckets.length} active month
-                  {buckets.length === 1 ? "" : "s"}
+                  {buckets.length === 1
+                    ? t("charts.chartTitleSingle", { count: formatLocalizedNumber(buckets.length, intlLocale) })
+                    : t("charts.chartTitlePlural", { count: formatLocalizedNumber(buckets.length, intlLocale) })}
                 </title>
 
                 {yTicks.map((tick) => (
@@ -265,13 +294,27 @@ export function MonthlySavingsChart({
                       key={bucket.month}
                       role="button"
                       tabIndex={0}
-                      aria-label={`${bucket.label}: Original ${formatCurrency(
-                        bucket.original_cost,
-                        currency
-                      )}, Alternative ${formatCurrency(
-                        bucket.alternative_cost,
-                        currency
-                      )}, Savings ${formatCurrency(bucket.estimated_savings, currency)}`}
+                      aria-label={t("charts.bucketAria", {
+                        label: bucket.label,
+                        orig: formatLocalizedCurrency(
+                          bucket.original_cost,
+                          currency,
+                          intlLocale,
+                          t("common.unavailable")
+                        ),
+                        alt: formatLocalizedCurrency(
+                          bucket.alternative_cost,
+                          currency,
+                          intlLocale,
+                          t("common.unavailable")
+                        ),
+                        sav: formatLocalizedCurrency(
+                          bucket.estimated_savings,
+                          currency,
+                          intlLocale,
+                          t("common.unavailable")
+                        ),
+                      })}
                       onClick={() => setSelectedMonth(bucket.month)}
                       onFocus={() => setSelectedMonth(bucket.month)}
                       onKeyDown={(e) => {
@@ -340,26 +383,56 @@ export function MonthlySavingsChart({
             {activeBucket && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/50 px-4 py-2.5 text-xs">
                 <div className="font-semibold text-slate-900">
-                  {activeBucket.label} ({activeBucket.comparison_count} comparison
-                  {activeBucket.comparison_count === 1 ? "" : "s"})
+                  {activeBucket.comparison_count === 1
+                    ? t("charts.selectedMonthSingle", {
+                        label: activeBucket.label,
+                        count: formatLocalizedNumber(activeBucket.comparison_count, intlLocale),
+                      })
+                    : t("charts.selectedMonthPlural", {
+                        label: activeBucket.label,
+                        count: formatLocalizedNumber(activeBucket.comparison_count, intlLocale),
+                      })}
                 </div>
                 <div className="flex flex-wrap gap-4 tabular-nums">
                   <span className="text-slate-700">
-                    Original: <strong>{formatCurrency(activeBucket.original_cost, currency)}</strong>
+                    {t("charts.originalShort")}{" "}
+                    <strong>
+                      {formatLocalizedCurrency(
+                        activeBucket.original_cost,
+                        currency,
+                        intlLocale,
+                        t("common.unavailable")
+                      )}
+                    </strong>
                   </span>
                   <span className="text-slate-700">
-                    Alternative: <strong>{formatCurrency(activeBucket.alternative_cost, currency)}</strong>
+                    {t("charts.alternativeShort")}{" "}
+                    <strong>
+                      {formatLocalizedCurrency(
+                        activeBucket.alternative_cost,
+                        currency,
+                        intlLocale,
+                        t("common.unavailable")
+                      )}
+                    </strong>
                   </span>
                   <span className="text-emerald-900">
-                    Saved: <strong>{formatCurrency(activeBucket.estimated_savings, currency)}</strong>
+                    {t("charts.savedShort")}{" "}
+                    <strong>
+                      {formatLocalizedCurrency(
+                        activeBucket.estimated_savings,
+                        currency,
+                        intlLocale,
+                        t("common.unavailable")
+                      )}
+                    </strong>
                   </span>
                 </div>
               </div>
             )}
 
             <figcaption className="text-xs text-slate-500">
-              Select any month column to inspect its exact totals. Only months containing real persisted comparisons are
-              plotted.
+              {t("charts.monthlyFigCaption")}
             </figcaption>
           </figure>
         )}
@@ -373,26 +446,32 @@ export function MonthlySavingsChart({
           >
             <Table>
               <caption id={tableCaptionId} className="sr-only">
-                Monthly medicine savings breakdown
+                {t("charts.tableCaption")}
               </caption>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Month</TableHead>
-                  <TableHead>Comparisons</TableHead>
-                  <TableHead>Original Cost</TableHead>
-                  <TableHead>Alternative Cost</TableHead>
-                  <TableHead>Estimated Savings</TableHead>
+                  <TableHead>{t("charts.colMonth")}</TableHead>
+                  <TableHead>{t("charts.colComparisons")}</TableHead>
+                  <TableHead>{t("charts.originalCost")}</TableHead>
+                  <TableHead>{t("charts.alternativeCost")}</TableHead>
+                  <TableHead>{t("charts.colEstimatedSavings")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {buckets.map((b) => (
                   <TableRow key={b.month}>
                     <TableCell className="font-medium text-slate-900">{b.label}</TableCell>
-                    <TableCell className="tabular-nums">{b.comparison_count}</TableCell>
-                    <TableCell className="tabular-nums">{formatCurrency(b.original_cost, currency)}</TableCell>
-                    <TableCell className="tabular-nums">{formatCurrency(b.alternative_cost, currency)}</TableCell>
+                    <TableCell className="tabular-nums">
+                      {formatLocalizedNumber(b.comparison_count, intlLocale)}
+                    </TableCell>
+                    <TableCell className="tabular-nums">
+                      {formatLocalizedCurrency(b.original_cost, currency, intlLocale, t("common.unavailable"))}
+                    </TableCell>
+                    <TableCell className="tabular-nums">
+                      {formatLocalizedCurrency(b.alternative_cost, currency, intlLocale, t("common.unavailable"))}
+                    </TableCell>
                     <TableCell className="font-semibold tabular-nums text-emerald-800">
-                      {formatCurrency(b.estimated_savings, currency)}
+                      {formatLocalizedCurrency(b.estimated_savings, currency, intlLocale, t("common.unavailable"))}
                     </TableCell>
                   </TableRow>
                 ))}

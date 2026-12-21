@@ -10,11 +10,19 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useLanguage } from "@/i18n";
+import {
+  formatLocalizedCurrency,
+  formatLocalizedDate,
+  getLocalizedApiErrorMessage,
+  getLocalizedVerificationLabel,
+} from "@/i18n/helpers";
 import { fetchMedicineComparison, recordMedicineComparison } from "@/lib/api";
-import { formatCurrency, formatDate, formatPercentage } from "@/lib/format";
+import { formatPercentage } from "@/lib/format";
 import type { EquivalenceMatchItem, MedicineComparisonResponse, SavedComparisonRecord } from "@/types/medicine";
 
 export function ComparisonPage() {
+  const { intlLocale, t } = useLanguage();
   const { id } = useParams<{ id: string }>();
   const compareTableCaptionId = useId();
 
@@ -30,7 +38,7 @@ export function ComparisonPage() {
 
   const loadComparison = (signal?: AbortSignal) => {
     if (!id) {
-      setError(new Error("Missing medicine ID."));
+      setError(new Error(t("comparePage.missingIdError")));
       setLoading(false);
       return;
     }
@@ -85,7 +93,7 @@ export function ComparisonPage() {
         };
       });
     } catch (err) {
-      setLoadMoreError(err instanceof Error ? err.message : "Failed to load more equivalent medicines.");
+      setLoadMoreError(getLocalizedApiErrorMessage(err, t, t("comparePage.loadMoreErrorFallback")));
     } finally {
       setLoadingMore(false);
     }
@@ -99,10 +107,13 @@ export function ComparisonPage() {
       const record = await recordMedicineComparison(data.reference_medicine_id, candidateId);
       setSavedRecords((prev) => ({ ...prev, [candidateId]: record }));
       setSaveAnnouncement(
-        `Saved comparison between ${record.original_medicine.brand_name} and ${record.alternative_medicine.brand_name} to your Savings Dashboard.`
+        t("comparePage.saveAnnouncement", {
+          orig: record.original_medicine.brand_name,
+          alt: record.alternative_medicine.brand_name,
+        })
       );
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Failed to save comparison record.");
+      setSaveError(getLocalizedApiErrorMessage(err, t, t("comparePage.saveErrorFallback")));
     } finally {
       setSavingCandidateId(null);
     }
@@ -110,9 +121,9 @@ export function ComparisonPage() {
 
   useEffect(() => {
     document.title = data
-      ? `Compare: ${data.reference_brand_name} | DavaDisha`
-      : "Equivalence & Price Comparison | DavaDisha";
-  }, [data]);
+      ? t("comparePage.pageTitleMedicine", { brand: data.reference_brand_name })
+      : t("comparePage.pageTitleDefault");
+  }, [data, t]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -133,14 +144,14 @@ export function ComparisonPage() {
             className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-emerald-800 hover:text-emerald-900"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Back to medicine details</span>
+            <span>{t("comparePage.backToDetails")}</span>
           </Link>
         </div>
 
         {loading && (
           <>
             <h1 id="main-heading" tabIndex={-1} className="sr-only">
-              Loading equivalence and price comparison
+              {t("comparePage.loadingHeading")}
             </h1>
             <LoadingCardGrid count={4} />
           </>
@@ -149,11 +160,11 @@ export function ComparisonPage() {
         {!loading && Boolean(error) && (
           <>
             <h1 id="main-heading" tabIndex={-1} className="text-2xl font-bold text-slate-900">
-              Equivalence &amp; Price Comparison
+              {t("comparePage.heading")}
             </h1>
             <ErrorStateCard
-              title="Unable to load comparison data"
-              error={error}
+              title={t("comparePage.errorTitle")}
+              error={error ? getLocalizedApiErrorMessage(error, t) : error}
               onRetry={() => loadComparison()}
             />
           </>
@@ -167,15 +178,15 @@ export function ComparisonPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1.5">
                     <p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
-                      Reference Medicine
+                      {t("comparePage.referenceMedicine")}
                     </p>
                     <h1 id="main-heading" tabIndex={-1} className="text-2xl font-bold text-slate-900 sm:text-3xl">
                       {data.reference_brand_name}
                     </h1>
                     <p className="text-sm text-slate-600">
-                      {data.reference_dosage_form || "Form unavailable"} &middot;{" "}
-                      {data.reference_strength || "Strength unavailable"} &middot;{" "}
-                      {data.reference_route || "Route unavailable"}
+                      {data.reference_dosage_form || t("common.formUnavailable")} &middot;{" "}
+                      {data.reference_strength || t("common.strengthUnavailable")} &middot;{" "}
+                      {data.reference_route || t("common.routeUnavailable")}
                     </p>
                   </div>
                   <CategoryBadge category={data.reference_category} />
@@ -185,33 +196,46 @@ export function ComparisonPage() {
               <CardContent className="space-y-4">
                 <dl className="grid gap-4 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <dt className="text-xs font-medium text-slate-500">Reference Pack Price</dt>
+                    <dt className="text-xs font-medium text-slate-500">{t("comparePage.refPackPrice")}</dt>
                     <dd className="mt-1 font-semibold tabular-nums text-slate-900">
                       {data.reference_price.price_available
-                        ? formatCurrency(data.reference_price.effective_price, data.reference_price.currency)
-                        : "Unavailable"}
+                        ? formatLocalizedCurrency(
+                            data.reference_price.effective_price,
+                            data.reference_price.currency,
+                            intlLocale,
+                            t("common.unavailable")
+                          )
+                        : t("common.unavailable")}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs font-medium text-slate-500">Reference Unit Price</dt>
+                    <dt className="text-xs font-medium text-slate-500">{t("comparePage.refUnitPrice")}</dt>
                     <dd className="mt-1 font-semibold tabular-nums text-slate-900">
                       {data.reference_price.unit_price !== null
-                        ? `${formatCurrency(data.reference_price.unit_price, data.reference_price.currency, 4)} / ${
-                            data.reference_price.pack_unit || "unit"
-                          }`
-                        : "Unavailable"}
+                        ? `${formatLocalizedCurrency(
+                            data.reference_price.unit_price,
+                            data.reference_price.currency,
+                            intlLocale,
+                            t("common.unavailable"),
+                            4
+                          )} / ${data.reference_price.pack_unit || t("common.unit")}`
+                        : t("common.unavailable")}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs font-medium text-slate-500">Price Source</dt>
+                    <dt className="text-xs font-medium text-slate-500">{t("comparePage.priceSource")}</dt>
                     <dd className="mt-1 font-medium text-slate-900">
-                      {data.reference_price.source || "Unavailable"}
+                      {data.reference_price.source || t("common.unavailable")}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs font-medium text-slate-500">Last Updated</dt>
+                    <dt className="text-xs font-medium text-slate-500">{t("comparePage.lastUpdated")}</dt>
                     <dd className="mt-1 font-medium text-slate-900">
-                      {formatDate(data.reference_price.last_updated)}
+                      {formatLocalizedDate(
+                        data.reference_price.last_updated,
+                        intlLocale,
+                        t("common.dateUnavailable")
+                      )}
                     </dd>
                   </div>
                 </dl>
@@ -223,12 +247,12 @@ export function ComparisonPage() {
                       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
                       <div>
                         <AlertTitle>
-                          {data.jan_aushadhi_count} Jan Aushadhi (PMBI) exact-composition match
-                          {data.jan_aushadhi_count > 1 ? "es" : ""} found
+                          {data.jan_aushadhi_count > 1
+                            ? t("comparePage.jaFoundTitlePlural", { count: data.jan_aushadhi_count })
+                            : t("comparePage.jaFoundTitleSingle", { count: data.jan_aushadhi_count })}
                         </AlertTitle>
                         <AlertDescription>
-                          Verified against imported PMBI Jan Aushadhi records with matching active ingredients,
-                          strengths, dosage form, and route.
+                          {t("comparePage.jaFoundDesc")}
                         </AlertDescription>
                       </div>
                     </div>
@@ -238,9 +262,9 @@ export function ComparisonPage() {
                     <div className="flex items-start gap-2.5">
                       <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
                       <div>
-                        <AlertTitle>No verified Jan Aushadhi record found for this exact composition</AlertTitle>
+                        <AlertTitle>{t("comparePage.jaNotFoundTitle")}</AlertTitle>
                         <AlertDescription>
-                          DavaDisha never assumes a Jan Aushadhi equivalent exists without a verified database match.
+                          {t("comparePage.jaNotFoundDesc")}
                         </AlertDescription>
                       </div>
                     </div>
@@ -252,7 +276,7 @@ export function ComparisonPage() {
                     <div className="flex items-start gap-2.5">
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-800" aria-hidden="true" />
                       <div>
-                        <AlertTitle>Composition &amp; Pricing Notices</AlertTitle>
+                        <AlertTitle>{t("comparePage.warningsTitle")}</AlertTitle>
                         <ul className="mt-1 list-disc space-y-1 pl-4 text-xs">
                           {data.warnings.map((w, idx) => (
                             <li key={idx}>{w}</li>
@@ -270,19 +294,17 @@ export function ComparisonPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 id="exact-matches-heading" className="text-xl font-bold text-slate-900">
-                    Exact Composition Matches &amp; Unit Price Comparison
+                    {t("comparePage.exactMatchesTitle")}
                   </h2>
                   <p className="mt-1 text-sm text-slate-600">
-                    Only exact-composition matches are unit-price compared. Results are ranked by clinical verification
-                    and availability rather than price alone. Explicitly save a comparison to track it on your Savings
-                    Dashboard.
+                    {t("comparePage.exactMatchesDesc")}
                   </p>
                 </div>
                 <Link
                   to="/savings"
                   className="inline-flex min-h-[40px] items-center rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
                 >
-                  Open Savings Dashboard
+                  {t("comparePage.openSavingsDashboard")}
                 </Link>
               </div>
 
@@ -292,15 +314,15 @@ export function ComparisonPage() {
 
               {saveError && (
                 <Alert variant="error" role="alert">
-                  <AlertTitle>Unable to save comparison</AlertTitle>
+                  <AlertTitle>{t("comparePage.saveErrorTitle")}</AlertTitle>
                   <AlertDescription>{saveError}</AlertDescription>
                 </Alert>
               )}
 
               {data.comparisons.length === 0 ? (
                 <EmptyStateCard
-                  title="No exact composition matches found"
-                  description="No other records in the database matched every active ingredient, strength, dosage form, route, and release characteristic."
+                  title={t("comparePage.noExactTitle")}
+                  description={t("comparePage.noExactDesc")}
                 />
               ) : (
                 <>
@@ -313,17 +335,17 @@ export function ComparisonPage() {
                   >
                     <Table>
                       <caption id={compareTableCaptionId} className="sr-only">
-                        Exact composition matches and unit price comparisons for {data.reference_brand_name}
+                        {t("comparePage.tableCaption", { brand: data.reference_brand_name })}
                       </caption>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Medicine &amp; Matching Reasons</TableHead>
-                          <TableHead>Pack Size</TableHead>
-                          <TableHead>Pack Price</TableHead>
-                          <TableHead>Unit Price</TableHead>
-                          <TableHead>Savings</TableHead>
-                          <TableHead>Source &amp; Date</TableHead>
-                          <TableHead>Action</TableHead>
+                          <TableHead>{t("comparePage.colMedicineReasons")}</TableHead>
+                          <TableHead>{t("comparePage.colPackSize")}</TableHead>
+                          <TableHead>{t("comparePage.colPackPrice")}</TableHead>
+                          <TableHead>{t("comparePage.colUnitPrice")}</TableHead>
+                          <TableHead>{t("comparePage.colSavings")}</TableHead>
+                          <TableHead>{t("comparePage.colSourceDate")}</TableHead>
+                          <TableHead>{t("comparePage.colAction")}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -340,7 +362,7 @@ export function ComparisonPage() {
                                 <CategoryBadge category={item.category} />
                               </div>
                               <p className="text-xs text-slate-600">
-                                {item.manufacturer_name || "Manufacturer unavailable"}
+                                {item.manufacturer_name || t("common.manufacturerUnavailable")}
                               </p>
                               {item.matching_reasons.length > 0 && (
                                 <ul className="list-disc space-y-0.5 pl-4 text-xs text-emerald-900">
@@ -355,17 +377,23 @@ export function ComparisonPage() {
                             </TableCell>
 
                             <TableCell className="text-xs text-slate-700">
-                              {item.pack_label || "Unavailable"}
+                              {item.pack_label || t("common.unavailable")}
                             </TableCell>
 
                             <TableCell className="font-medium tabular-nums">
-                              {item.price_available ? item.price_display : "Unavailable"}
+                              {item.price_available ? item.price_display : t("common.unavailable")}
                             </TableCell>
 
                             <TableCell className="font-semibold tabular-nums text-slate-900">
                               {item.unit_price !== null
-                                ? formatCurrency(item.unit_price, item.currency, 4)
-                                : "Unavailable"}
+                                ? formatLocalizedCurrency(
+                                    item.unit_price,
+                                    item.currency,
+                                    intlLocale,
+                                    t("common.unavailable"),
+                                    4
+                                  )
+                                : t("common.unavailable")}
                             </TableCell>
 
                             <TableCell className="tabular-nums">
@@ -381,17 +409,32 @@ export function ComparisonPage() {
                                     {formatPercentage(item.savings_percentage)}
                                   </p>
                                   <p className="text-xs text-slate-600">
-                                    {formatCurrency(item.savings_per_unit, item.currency, 4)} / unit
+                                    {t("comparePage.perUnit", {
+                                      price: formatLocalizedCurrency(
+                                        item.savings_per_unit,
+                                        item.currency,
+                                        intlLocale,
+                                        t("common.unavailable"),
+                                        4
+                                      ),
+                                    })}
                                   </p>
                                   {item.savings_for_reference_pack !== null && (
                                     <p className="text-[11px] text-slate-500">
-                                      {formatCurrency(item.savings_for_reference_pack, item.currency)} per ref pack
+                                      {t("comparePage.perRefPack", {
+                                        price: formatLocalizedCurrency(
+                                          item.savings_for_reference_pack,
+                                          item.currency,
+                                          intlLocale,
+                                          t("common.unavailable")
+                                        ),
+                                      })}
                                     </p>
                                   )}
                                 </div>
                               ) : (
                                 <span className="text-xs text-slate-500">
-                                  {item.unavailable_reason || "Unavailable"}
+                                  {item.unavailable_reason || t("common.unavailable")}
                                 </span>
                               )}
                             </TableCell>
@@ -399,13 +442,17 @@ export function ComparisonPage() {
                             <TableCell className="space-y-1 text-xs">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 {item.verified ? (
-                                  <Badge variant="emerald">Verified</Badge>
+                                  <Badge variant="emerald">{t("common.verified")}</Badge>
                                 ) : (
-                                  <Badge variant="amber">{item.verification_status || "unverified"}</Badge>
+                                  <Badge variant="amber">
+                                    {getLocalizedVerificationLabel(item.verification_status, t, t("common.unverified"))}
+                                  </Badge>
                                 )}
                               </div>
-                              <p className="text-slate-700">{item.source || "Source unavailable"}</p>
-                              <p className="text-slate-500">{formatDate(item.last_updated)}</p>
+                              <p className="text-slate-700">{item.source || t("common.sourceUnavailable")}</p>
+                              <p className="text-slate-500">
+                                {formatLocalizedDate(item.last_updated, intlLocale, t("common.dateUnavailable"))}
+                              </p>
                             </TableCell>
 
                             <TableCell>
@@ -414,14 +461,14 @@ export function ComparisonPage() {
                                   <div className="space-y-1">
                                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800">
                                       <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
-                                      Saved
+                                      {t("comparePage.saved")}
                                     </span>
                                     <div>
                                       <Link
                                         to="/savings"
                                         className="text-xs font-medium text-emerald-800 underline hover:text-emerald-950"
                                       >
-                                        View dashboard
+                                        {t("comparePage.viewDashboard")}
                                       </Link>
                                     </div>
                                   </div>
@@ -435,11 +482,13 @@ export function ComparisonPage() {
                                     className="whitespace-nowrap"
                                   >
                                     <BookmarkPlus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                                    {savingCandidateId === item.candidate_id ? "Saving..." : "Save Comparison"}
+                                    {savingCandidateId === item.candidate_id
+                                      ? t("common.saving")
+                                      : t("comparePage.saveComparison")}
                                   </Button>
                                 )
                               ) : (
-                                <span className="text-xs text-slate-400">Not comparable</span>
+                                <span className="text-xs text-slate-400">{t("common.notComparable")}</span>
                               )}
                             </TableCell>
                           </TableRow>
@@ -456,9 +505,11 @@ export function ComparisonPage() {
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <CategoryBadge category={item.category} />
                             {item.verified ? (
-                              <Badge variant="emerald">Verified</Badge>
+                              <Badge variant="emerald">{t("common.verified")}</Badge>
                             ) : (
-                              <Badge variant="amber">{item.verification_status || "unverified"}</Badge>
+                              <Badge variant="amber">
+                                {getLocalizedVerificationLabel(item.verification_status, t, t("common.unverified"))}
+                              </Badge>
                             )}
                           </div>
                           <CardTitle className="pt-1 text-base">
@@ -466,35 +517,45 @@ export function ComparisonPage() {
                               {item.brand_name}
                             </Link>
                           </CardTitle>
-                          <CardDescription>{item.manufacturer_name || "Manufacturer unavailable"}</CardDescription>
+                          <CardDescription>
+                            {item.manufacturer_name || t("common.manufacturerUnavailable")}
+                          </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-3 text-sm">
                           <dl className="grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 text-xs">
                             <div>
-                              <dt className="text-slate-500">Pack Price</dt>
+                              <dt className="text-slate-500">{t("comparePage.colPackPrice")}</dt>
                               <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
-                                {item.price_available ? item.price_display : "Unavailable"}
+                                {item.price_available ? item.price_display : t("common.unavailable")}
                               </dd>
                             </div>
                             <div>
-                              <dt className="text-slate-500">Unit Price</dt>
+                              <dt className="text-slate-500">{t("comparePage.colUnitPrice")}</dt>
                               <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
                                 {item.unit_price !== null
-                                  ? formatCurrency(item.unit_price, item.currency, 4)
-                                  : "Unavailable"}
+                                  ? formatLocalizedCurrency(
+                                      item.unit_price,
+                                      item.currency,
+                                      intlLocale,
+                                      t("common.unavailable"),
+                                      4
+                                    )
+                                  : t("common.unavailable")}
                               </dd>
                             </div>
                             <div>
-                              <dt className="text-slate-500">Savings</dt>
+                              <dt className="text-slate-500">{t("comparePage.colSavings")}</dt>
                               <dd className="mt-0.5 font-semibold tabular-nums text-emerald-800">
                                 {item.comparable && item.savings_percentage !== null
                                   ? `${formatPercentage(item.savings_percentage)}`
-                                  : "Unavailable"}
+                                  : t("common.unavailable")}
                               </dd>
                             </div>
                             <div>
-                              <dt className="text-slate-500">Updated</dt>
-                              <dd className="mt-0.5 font-medium text-slate-800">{formatDate(item.last_updated)}</dd>
+                              <dt className="text-slate-500">{t("comparePage.updated")}</dt>
+                              <dd className="mt-0.5 font-medium text-slate-800">
+                                {formatLocalizedDate(item.last_updated, intlLocale, t("common.dateUnavailable"))}
+                              </dd>
                             </div>
                           </dl>
                           {item.pack_size_note && <p className="text-xs text-slate-500">{item.pack_size_note}</p>}
@@ -506,7 +567,7 @@ export function ComparisonPage() {
                                   className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-emerald-800 underline"
                                 >
                                   <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
-                                  <span>Saved — View Savings Dashboard</span>
+                                  <span>{t("comparePage.savedMobileLink")}</span>
                                 </Link>
                               ) : (
                                 <Button
@@ -518,7 +579,9 @@ export function ComparisonPage() {
                                   className="w-full"
                                 >
                                   <BookmarkPlus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                                  {savingCandidateId === item.candidate_id ? "Saving..." : "Save Comparison"}
+                                  {savingCandidateId === item.candidate_id
+                                    ? t("common.saving")
+                                    : t("comparePage.saveComparison")}
                                 </Button>
                               )}
                             </div>
@@ -543,8 +606,8 @@ export function ComparisonPage() {
                           onClick={handleLoadMoreExact}
                         >
                           {loadingMore
-                            ? "Loading more equivalents..."
-                            : `Load More Exact Equivalents (showing ${data.comparisons.length})`}
+                            ? t("comparePage.loadingMore")
+                            : t("comparePage.loadMoreExact", { count: data.comparisons.length })}
                         </Button>
                       )}
                     </div>
@@ -557,18 +620,17 @@ export function ComparisonPage() {
             <section className="space-y-4" aria-labelledby="non-equivalent-heading">
               <div>
                 <h2 id="non-equivalent-heading" className="text-xl font-bold text-slate-900">
-                  Non-Equivalent Formulations &amp; Therapeutic Alternatives
+                  {t("comparePage.nonEquivalentTitle")}
                 </h2>
                 <p className="mt-1 text-sm text-slate-600">
-                  These products differ in strength, dosage form, release profile, route, or active ingredients.
-                  They are excluded from price-savings comparisons and require professional clinical review.
+                  {t("comparePage.nonEquivalentDesc")}
                 </p>
               </div>
 
               {nonEquivalentItems.length === 0 ? (
                 <Card className="border-dashed">
                   <CardContent className="p-6 text-sm text-slate-600">
-                    No non-equivalent formulations or therapeutic alternatives were returned for this medicine.
+                    {t("comparePage.noNonEquivalent")}
                   </CardContent>
                 </Card>
               ) : (
@@ -586,20 +648,21 @@ export function ComparisonPage() {
                           </Link>
                         </CardTitle>
                         <CardDescription>
-                          {alt.manufacturer_name || "Manufacturer unavailable"} &middot;{" "}
-                          {alt.dosage_form || "Form unavailable"} &middot; {alt.strength || "Strength unavailable"}
+                          {alt.manufacturer_name || t("common.manufacturerUnavailable")} &middot;{" "}
+                          {alt.dosage_form || t("common.formUnavailable")} &middot;{" "}
+                          {alt.strength || t("common.strengthUnavailable")}
                         </CardDescription>
                       </CardHeader>
                       <CardContent className="space-y-3 text-xs">
                         {alt.professional_review_required && (
                           <div className="flex items-center gap-1.5 font-medium text-amber-900">
                             <ShieldAlert className="h-4 w-4 text-amber-700" aria-hidden="true" />
-                            <span>Professional review required — not directly interchangeable</span>
+                            <span>{t("comparePage.reviewRequiredWarning")}</span>
                           </div>
                         )}
                         {alt.mismatches.length > 0 && (
                           <div>
-                            <p className="font-semibold text-slate-700">Differences / Mismatches</p>
+                            <p className="font-semibold text-slate-700">{t("comparePage.mismatchesHeading")}</p>
                             <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-700">
                               {alt.mismatches.map((m, idx) => (
                                 <li key={idx}>{m}</li>
@@ -609,7 +672,7 @@ export function ComparisonPage() {
                         )}
                         {alt.matching_reasons.length > 0 && (
                           <div>
-                            <p className="font-semibold text-slate-700">Shared Characteristics</p>
+                            <p className="font-semibold text-slate-700">{t("comparePage.sharedHeading")}</p>
                             <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-600">
                               {alt.matching_reasons.map((r, idx) => (
                                 <li key={idx}>{r}</li>

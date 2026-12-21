@@ -22,11 +22,20 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useLanguage } from "@/i18n";
+import {
+  formatLocalizedCurrency,
+  formatLocalizedDate,
+  formatLocalizedNumber,
+  getLocalizedApiErrorMessage,
+  getLocalizedVerificationLabel,
+} from "@/i18n/helpers";
 import { fetchSavingsDashboard, type SavingsDashboardFilters } from "@/lib/api";
-import { formatCurrency, formatDate, formatPercentage } from "@/lib/format";
+import { formatPercentage } from "@/lib/format";
 import type { SavingsDashboardResponse } from "@/types/medicine";
 
 export function SavingsDashboardPage() {
+  const { intlLocale, t } = useLanguage();
   const dateFromId = useId();
   const dateToId = useId();
   const medicineInputId = useId();
@@ -59,8 +68,8 @@ export function SavingsDashboardPage() {
   };
 
   useEffect(() => {
-    document.title = "Savings Dashboard | DavaDisha";
-  }, []);
+    document.title = t("savingsPage.pageTitle");
+  }, [t]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -71,7 +80,7 @@ export function SavingsDashboardPage() {
   const handleApplyFilters = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (draftDateFrom && draftDateTo && draftDateFrom > draftDateTo) {
-      setDateValidationError("Start date cannot be after end date.");
+      setDateValidationError(t("savingsPage.invalidDateRange"));
       return;
     }
     setDateValidationError(null);
@@ -109,14 +118,13 @@ export function SavingsDashboardPage() {
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">
               <ShieldCheck className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-              <span>Real Comparison History Only</span>
+              <span>{t("savingsPage.badge")}</span>
             </div>
             <h1 id="main-heading" tabIndex={-1} className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Savings Dashboard
+              {t("savingsPage.heading")}
             </h1>
             <p className="max-w-2xl text-sm text-slate-600">
-              Track verified cost savings from medicine comparisons you have explicitly saved using real PostgreSQL
-              prices and pack-size normalization.
+              {t("savingsPage.subheading")}
             </p>
           </div>
 
@@ -126,14 +134,14 @@ export function SavingsDashboardPage() {
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800"
             >
               <Search className="h-4 w-4" aria-hidden="true" />
-              <span>Compare a Medicine</span>
+              <span>{t("savingsPage.compareMedicineCta")}</span>
             </Link>
             <Link
               to="/prescription"
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
             >
               <FileUp className="h-4 w-4" aria-hidden="true" />
-              <span>Upload Prescription</span>
+              <span>{t("savingsPage.uploadPrescriptionCta")}</span>
             </Link>
           </div>
         </div>
@@ -143,22 +151,22 @@ export function SavingsDashboardPage() {
           <CardHeader className="pb-4">
             <CardTitle className="flex items-center gap-2 text-base">
               <Filter className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-              <span>Filter Comparison History</span>
+              <span>{t("savingsPage.filterTitle")}</span>
             </CardTitle>
             <CardDescription>
-              Filter saved comparisons by date range, medicine name, or verified alternative prices.
+              {t("savingsPage.filterDesc")}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <search>
               <form
                 onSubmit={handleApplyFilters}
-                aria-label="Savings comparison filters"
+                aria-label={t("savingsPage.filterFormAria")}
                 className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
               >
                 <div className="space-y-1.5">
                   <label htmlFor={dateFromId} className="block text-xs font-medium text-slate-700">
-                    From date
+                    {t("savingsPage.fromDate")}
                   </label>
                   <Input
                     id={dateFromId}
@@ -176,7 +184,7 @@ export function SavingsDashboardPage() {
 
                 <div className="space-y-1.5">
                   <label htmlFor={dateToId} className="block text-xs font-medium text-slate-700">
-                    To date
+                    {t("savingsPage.toDate")}
                   </label>
                   <Input
                     id={dateToId}
@@ -194,7 +202,7 @@ export function SavingsDashboardPage() {
 
                 <div className="space-y-1.5 lg:col-span-2">
                   <label htmlFor={medicineInputId} className="block text-xs font-medium text-slate-700">
-                    Medicine name
+                    {t("savingsPage.medicineName")}
                   </label>
                   <Input
                     id={medicineInputId}
@@ -205,7 +213,7 @@ export function SavingsDashboardPage() {
                     autoCorrect="off"
                     autoCapitalize="none"
                     spellCheck={false}
-                    placeholder="Filter by original or alternative brand..."
+                    placeholder={t("savingsPage.medicinePlaceholder")}
                     onChange={(e) => setDraftMedicine(e.target.value)}
                   />
                   <datalist id={medicineListId}>
@@ -217,14 +225,14 @@ export function SavingsDashboardPage() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="submit" className="min-h-[44px] flex-1">
-                    Apply Filters
+                    {t("savingsPage.applyFilters")}
                   </Button>
                   <Button
                     type="button"
                     variant="outline"
                     onClick={handleResetFilters}
                     disabled={!hasActiveFilters && !draftDateFrom && !draftDateTo && !draftMedicine && !draftVerifiedOnly}
-                    aria-label="Reset comparison filters"
+                    aria-label={t("savingsPage.resetAria")}
                     className="min-h-[44px]"
                   >
                     <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -241,7 +249,7 @@ export function SavingsDashboardPage() {
                     className="h-4 w-4 rounded border-slate-300 accent-emerald-700"
                   />
                   <label htmlFor={verifiedOnlyId} className="text-xs font-medium text-slate-700">
-                    Only show comparisons with verified alternative prices (e.g., PMBI Jan Aushadhi Rate Card)
+                    {t("savingsPage.verifiedOnlyLabel")}
                   </label>
                 </div>
               </form>
@@ -261,8 +269,8 @@ export function SavingsDashboardPage() {
         {/* Error State */}
         {!loading && Boolean(error) && (
           <ErrorStateCard
-            title="Unable to load savings dashboard"
-            error={error}
+            title={t("savingsPage.errorTitle")}
+            error={error ? getLocalizedApiErrorMessage(error, t) : error}
             onRetry={() => loadDashboard(appliedFilters)}
           />
         )}
@@ -278,11 +286,11 @@ export function SavingsDashboardPage() {
                     <BadgeIndianRupee className="h-6 w-6" aria-hidden="true" />
                   </span>
                   <div className="max-w-lg space-y-2">
-                    <h2 className="text-lg font-semibold text-slate-900">No saved medicine comparisons yet</h2>
+                    <h2 className="text-lg font-semibold text-slate-900">{t("savingsPage.noHistoryTitle")}</h2>
                     <p className="text-sm leading-relaxed text-slate-600">
-                      DavaDisha records comparison history only when you explicitly compare a medicine and click{" "}
-                      <strong>Save Comparison</strong> on an exact-composition alternative. Historical charts and
-                      totals are never fabricated.
+                      {t("savingsPage.noHistoryDescBefore")}{" "}
+                      <strong>{t("savingsPage.noHistoryDescBold")}</strong>{" "}
+                      {t("savingsPage.noHistoryDescAfter")}
                     </p>
                   </div>
                   <div className="flex flex-wrap justify-center gap-3 pt-1">
@@ -291,14 +299,14 @@ export function SavingsDashboardPage() {
                       className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-emerald-800"
                     >
                       <Search className="h-4 w-4" aria-hidden="true" />
-                      <span>Search Medicines to Compare</span>
+                      <span>{t("savingsPage.searchToCompareCta")}</span>
                     </Link>
                     <Link
                       to="/prescription"
                       className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50"
                     >
                       <FileUp className="h-4 w-4" aria-hidden="true" />
-                      <span>Upload Prescription</span>
+                      <span>{t("savingsPage.uploadPrescriptionCta")}</span>
                     </Link>
                   </div>
                 </CardContent>
@@ -308,23 +316,33 @@ export function SavingsDashboardPage() {
                 {/* KPI Summary Row */}
                 <section aria-labelledby="kpi-summary-heading" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   <h2 id="kpi-summary-heading" className="sr-only">
-                    Savings summary metrics
+                    {t("savingsPage.kpiAria")}
                   </h2>
 
                   <Card className="border-emerald-200 bg-emerald-50/40">
                     <CardHeader className="pb-2">
                       <CardDescription className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-900">
                         <BadgeIndianRupee className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-                        <span>Total Estimated Savings</span>
+                        <span>{t("savingsPage.totalSavingsLabel")}</span>
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-1">
                       <p className="text-3xl font-bold tracking-tight tabular-nums text-emerald-900">
-                        {formatCurrency(data.total_estimated_savings, currency)}
+                        {formatLocalizedCurrency(
+                          data.total_estimated_savings,
+                          currency,
+                          intlLocale,
+                          t("common.unavailable")
+                        )}
                       </p>
                       <p className="text-xs text-slate-700">
-                        Across {data.total_comparisons} saved pack-normalized comparison
-                        {data.total_comparisons === 1 ? "" : "s"}
+                        {data.total_comparisons === 1
+                          ? t("savingsPage.totalSavingsDescSingle", {
+                              count: formatLocalizedNumber(data.total_comparisons, intlLocale),
+                            })
+                          : t("savingsPage.totalSavingsDescPlural", {
+                              count: formatLocalizedNumber(data.total_comparisons, intlLocale),
+                            })}
                       </p>
                     </CardContent>
                   </Card>
@@ -333,16 +351,21 @@ export function SavingsDashboardPage() {
                     <CardHeader className="pb-2">
                       <CardDescription className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600">
                         <Pill className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-                        <span>Total Medicines Compared</span>
+                        <span>{t("savingsPage.totalComparedLabel")}</span>
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-1">
                       <p className="text-3xl font-bold tracking-tight tabular-nums text-slate-900">
-                        {data.total_medicines_compared}
+                        {formatLocalizedNumber(data.total_medicines_compared, intlLocale)}
                       </p>
                       <p className="text-xs text-slate-600">
-                        Distinct reference medicines ({data.total_comparisons} total comparison
-                        {data.total_comparisons === 1 ? "" : "s"})
+                        {data.total_comparisons === 1
+                          ? t("savingsPage.totalComparedDescSingle", {
+                              count: formatLocalizedNumber(data.total_comparisons, intlLocale),
+                            })
+                          : t("savingsPage.totalComparedDescPlural", {
+                              count: formatLocalizedNumber(data.total_comparisons, intlLocale),
+                            })}
                       </p>
                     </CardContent>
                   </Card>
@@ -351,17 +374,20 @@ export function SavingsDashboardPage() {
                     <CardHeader className="pb-2">
                       <CardDescription className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600">
                         <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-                        <span>Verified Price Coverage</span>
+                        <span>{t("savingsPage.verifiedCoverageLabel")}</span>
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-1">
                       <p className="text-3xl font-bold tracking-tight tabular-nums text-slate-900">
-                        {data.verified_alternative_comparisons} / {data.total_comparisons}
+                        {formatLocalizedNumber(data.verified_alternative_comparisons, intlLocale)} /{" "}
+                        {formatLocalizedNumber(data.total_comparisons, intlLocale)}
                       </p>
                       <p className="text-xs text-slate-600">
                         {data.cost_summary.average_savings_percentage !== null
-                          ? `Average reduction: ${formatPercentage(data.cost_summary.average_savings_percentage)}`
-                          : "No cost comparison records in range"}
+                          ? t("savingsPage.avgReduction", {
+                              pct: formatPercentage(data.cost_summary.average_savings_percentage),
+                            })
+                          : t("savingsPage.noCostInRange")}
                       </p>
                     </CardContent>
                   </Card>
@@ -371,19 +397,19 @@ export function SavingsDashboardPage() {
                 {data.total_comparisons === 0 ? (
                   <Card className="border-dashed">
                     <CardContent className="flex flex-col items-center justify-center gap-3 px-6 py-10 text-center">
-                      <h2 className="text-base font-semibold text-slate-900">No comparisons match these filters</h2>
+                      <h2 className="text-base font-semibold text-slate-900">{t("savingsPage.filteredEmptyTitle")}</h2>
                       <p className="max-w-md text-sm text-slate-600">
-                        Try widening the date range or clearing the medicine filter to see your saved comparison history.
+                        {t("savingsPage.filteredEmptyDesc")}
                       </p>
                       <Button type="button" variant="secondary" onClick={handleResetFilters}>
-                        Reset Filters
+                        {t("common.resetFiltersTitle")}
                       </Button>
                     </CardContent>
                   </Card>
                 ) : (
                   <>
                     {/* Cost Summary + Monthly Chart */}
-                    <section aria-label="Cost and monthly savings visualizations" className="grid gap-6 lg:grid-cols-2">
+                    <section aria-label={t("savingsPage.chartsAria")} className="grid gap-6 lg:grid-cols-2">
                       <CostSummaryCard summary={data.cost_summary} totalComparisons={data.total_comparisons} />
                       <MonthlySavingsChart buckets={data.monthly_savings} currency={currency} />
                     </section>
@@ -392,10 +418,10 @@ export function SavingsDashboardPage() {
                     <section aria-labelledby="recent-history-heading" className="space-y-4">
                       <div>
                         <h2 id="recent-history-heading" className="text-xl font-bold text-slate-900">
-                          Recent Comparison History
+                          {t("savingsPage.recentHistoryTitle")}
                         </h2>
                         <p className="mt-1 text-sm text-slate-600">
-                          Verified prices, normalized pack costs, and catalog sources from your recorded comparisons.
+                          {t("savingsPage.recentHistoryDesc")}
                         </p>
                       </div>
 
@@ -408,28 +434,30 @@ export function SavingsDashboardPage() {
                       >
                         <Table>
                           <caption id={historyCaptionId} className="sr-only">
-                            Recent medicine price comparisons and calculated savings
+                            {t("savingsPage.historyCaption")}
                           </caption>
                           <TableHeader>
                             <TableRow>
-                              <TableHead>Date</TableHead>
-                              <TableHead>Original Medicine</TableHead>
-                              <TableHead>Selected Alternative</TableHead>
-                              <TableHead>Original vs Alt Cost</TableHead>
-                              <TableHead>Estimated Savings</TableHead>
-                              <TableHead>Sources</TableHead>
+                              <TableHead>{t("savingsPage.colDate")}</TableHead>
+                              <TableHead>{t("savingsPage.colOriginalMedicine")}</TableHead>
+                              <TableHead>{t("savingsPage.colSelectedAlternative")}</TableHead>
+                              <TableHead>{t("savingsPage.colOrigVsAlt")}</TableHead>
+                              <TableHead>{t("savingsPage.colEstimatedSavings")}</TableHead>
+                              <TableHead>{t("savingsPage.colSources")}</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
                             {data.recent_comparisons.map((rec) => (
                               <TableRow key={rec.id}>
                                 <TableCell className="whitespace-nowrap text-xs text-slate-600">
-                                  <div>{formatDate(rec.compared_at)}</div>
+                                  <div>
+                                    {formatLocalizedDate(rec.compared_at, intlLocale, t("common.dateUnavailable"))}
+                                  </div>
                                   <Link
                                     to={`/medicines/${rec.original_medicine.medicine_id}/compare`}
                                     className="mt-1 inline-block text-emerald-800 underline hover:text-emerald-950"
                                   >
-                                    Re-open compare
+                                    {t("savingsPage.reopenCompare")}
                                   </Link>
                                 </TableCell>
 
@@ -444,9 +472,15 @@ export function SavingsDashboardPage() {
                                     <CategoryBadge category={rec.original_medicine.category} />
                                   </div>
                                   <p className="text-xs text-slate-500">
-                                    {rec.original_medicine.pack_label || "Pack details"} &middot;{" "}
-                                    {formatCurrency(rec.original_medicine.unit_price, rec.currency, 4)} /{" "}
-                                    {rec.original_medicine.pack_unit || "unit"}
+                                    {rec.original_medicine.pack_label || t("savingsPage.packDetails")} &middot;{" "}
+                                    {formatLocalizedCurrency(
+                                      rec.original_medicine.unit_price,
+                                      rec.currency,
+                                      intlLocale,
+                                      t("common.unavailable"),
+                                      4
+                                    )}{" "}
+                                    / {rec.original_medicine.pack_unit || t("common.unit")}
                                   </p>
                                 </TableCell>
 
@@ -461,49 +495,86 @@ export function SavingsDashboardPage() {
                                     <CategoryBadge category={rec.alternative_medicine.category} />
                                   </div>
                                   <p className="text-xs text-slate-500">
-                                    {rec.alternative_medicine.pack_label || "Pack details"} &middot;{" "}
-                                    {formatCurrency(rec.alternative_medicine.unit_price, rec.currency, 4)} /{" "}
-                                    {rec.alternative_medicine.pack_unit || "unit"}
+                                    {rec.alternative_medicine.pack_label || t("savingsPage.packDetails")} &middot;{" "}
+                                    {formatLocalizedCurrency(
+                                      rec.alternative_medicine.unit_price,
+                                      rec.currency,
+                                      intlLocale,
+                                      t("common.unavailable"),
+                                      4
+                                    )}{" "}
+                                    / {rec.alternative_medicine.pack_unit || t("common.unit")}
                                   </p>
                                 </TableCell>
 
                                 <TableCell className="whitespace-nowrap text-xs tabular-nums">
                                   <div className="text-slate-700">
-                                    Orig:{" "}
+                                    {t("savingsPage.origPrefix")}{" "}
                                     <strong className="text-slate-900">
-                                      {formatCurrency(rec.original_pack_cost, rec.currency)}
+                                      {formatLocalizedCurrency(
+                                        rec.original_pack_cost,
+                                        rec.currency,
+                                        intlLocale,
+                                        t("common.unavailable")
+                                      )}
                                     </strong>
                                   </div>
                                   <div className="text-emerald-900">
-                                    Alt (ref pack):{" "}
-                                    <strong>{formatCurrency(rec.alternative_comparable_cost, rec.currency)}</strong>
+                                    {t("savingsPage.altRefPackPrefix")}{" "}
+                                    <strong>
+                                      {formatLocalizedCurrency(
+                                        rec.alternative_comparable_cost,
+                                        rec.currency,
+                                        intlLocale,
+                                        t("common.unavailable")
+                                      )}
+                                    </strong>
                                   </div>
                                 </TableCell>
 
                                 <TableCell className="whitespace-nowrap tabular-nums">
                                   <div className="font-bold text-emerald-800">
-                                    {formatCurrency(rec.estimated_savings, rec.currency)}
+                                    {formatLocalizedCurrency(
+                                      rec.estimated_savings,
+                                      rec.currency,
+                                      intlLocale,
+                                      t("common.unavailable")
+                                    )}
                                   </div>
                                   <div className="text-xs text-slate-600">
-                                    {formatPercentage(rec.savings_percentage)} ({formatCurrency(rec.savings_per_unit, rec.currency, 4)}/unit)
+                                    {formatPercentage(rec.savings_percentage)} (
+                                    {formatLocalizedCurrency(
+                                      rec.savings_per_unit,
+                                      rec.currency,
+                                      intlLocale,
+                                      t("common.unavailable"),
+                                      4
+                                    )}
+                                    {t("savingsPage.perUnitSuffix")})
                                   </div>
                                 </TableCell>
 
                                 <TableCell className="space-y-1.5 text-xs">
                                   <div>
-                                    <span className="font-medium text-slate-700">Orig:</span>{" "}
-                                    <span className="text-slate-600">{rec.original_medicine.source || "Catalog"}</span>
+                                    <span className="font-medium text-slate-700">{t("savingsPage.origPrefix")}</span>{" "}
+                                    <span className="text-slate-600">
+                                      {rec.original_medicine.source || t("common.catalog")}
+                                    </span>
                                   </div>
                                   <div className="flex flex-wrap items-center gap-1">
-                                    <span className="font-medium text-slate-700">Alt:</span>
+                                    <span className="font-medium text-slate-700">{t("savingsPage.altPrefix")}</span>
                                     <span className="text-slate-600">
-                                      {rec.alternative_medicine.source || "Catalog"}
+                                      {rec.alternative_medicine.source || t("common.catalog")}
                                     </span>
                                     {rec.alternative_medicine.verified ? (
-                                      <Badge variant="emerald">Verified</Badge>
+                                      <Badge variant="emerald">{t("common.verified")}</Badge>
                                     ) : (
                                       <Badge variant="amber">
-                                        {rec.alternative_medicine.verification_status || "unverified"}
+                                        {getLocalizedVerificationLabel(
+                                          rec.alternative_medicine.verification_status,
+                                          t,
+                                          t("common.unverified")
+                                        )}
                                       </Badge>
                                     )}
                                   </div>
@@ -520,12 +591,18 @@ export function SavingsDashboardPage() {
                           <Card key={rec.id}>
                             <CardHeader className="pb-3">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-xs font-medium text-slate-500">{formatDate(rec.compared_at)}</span>
+                                <span className="text-xs font-medium text-slate-500">
+                                  {formatLocalizedDate(rec.compared_at, intlLocale, t("common.dateUnavailable"))}
+                                </span>
                                 {rec.alternative_medicine.verified ? (
-                                  <Badge variant="emerald">Verified Alt Price</Badge>
+                                  <Badge variant="emerald">{t("common.verifiedAltPrice")}</Badge>
                                 ) : (
                                   <Badge variant="amber">
-                                    {rec.alternative_medicine.verification_status || "unverified"}
+                                    {getLocalizedVerificationLabel(
+                                      rec.alternative_medicine.verification_status,
+                                      t,
+                                      t("common.unverified")
+                                    )}
                                   </Badge>
                                 )}
                               </div>
@@ -533,29 +610,46 @@ export function SavingsDashboardPage() {
                                 {rec.original_medicine.brand_name} &rarr; {rec.alternative_medicine.brand_name}
                               </CardTitle>
                               <CardDescription className="text-xs">
-                                Sources: {rec.original_medicine.source || "Catalog"} vs{" "}
-                                {rec.alternative_medicine.source || "Catalog"}
+                                {t("savingsPage.sourcesLabel", {
+                                  orig: rec.original_medicine.source || t("common.catalog"),
+                                  alt: rec.alternative_medicine.source || t("common.catalog"),
+                                })}
                               </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-3 text-xs">
                               <dl className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-3 tabular-nums">
                                 <div>
-                                  <dt className="text-slate-500">Original</dt>
+                                  <dt className="text-slate-500">{t("common.original")}</dt>
                                   <dd className="mt-0.5 font-semibold text-slate-900">
-                                    {formatCurrency(rec.original_pack_cost, rec.currency)}
+                                    {formatLocalizedCurrency(
+                                      rec.original_pack_cost,
+                                      rec.currency,
+                                      intlLocale,
+                                      t("common.unavailable")
+                                    )}
                                   </dd>
                                 </div>
                                 <div>
-                                  <dt className="text-slate-500">Alternative</dt>
+                                  <dt className="text-slate-500">{t("common.alternative")}</dt>
                                   <dd className="mt-0.5 font-semibold text-slate-900">
-                                    {formatCurrency(rec.alternative_comparable_cost, rec.currency)}
+                                    {formatLocalizedCurrency(
+                                      rec.alternative_comparable_cost,
+                                      rec.currency,
+                                      intlLocale,
+                                      t("common.unavailable")
+                                    )}
                                   </dd>
                                 </div>
                                 <div>
-                                  <dt className="text-slate-500">Saved</dt>
+                                  <dt className="text-slate-500">{t("savingsPage.savedDt")}</dt>
                                   <dd className="mt-0.5 font-bold text-emerald-800">
-                                    {formatCurrency(rec.estimated_savings, rec.currency)} (
-                                    {formatPercentage(rec.savings_percentage)})
+                                    {formatLocalizedCurrency(
+                                      rec.estimated_savings,
+                                      rec.currency,
+                                      intlLocale,
+                                      t("common.unavailable")
+                                    )}{" "}
+                                    ({formatPercentage(rec.savings_percentage)})
                                   </dd>
                                 </div>
                               </dl>
@@ -563,7 +657,7 @@ export function SavingsDashboardPage() {
                                 to={`/medicines/${rec.original_medicine.medicine_id}/compare`}
                                 className="inline-flex font-semibold text-emerald-800 underline"
                               >
-                                View full medicine comparison
+                                {t("savingsPage.viewFullComparison")}
                               </Link>
                             </CardContent>
                           </Card>
@@ -580,7 +674,7 @@ export function SavingsDashboardPage() {
               <div className="flex items-start gap-2.5">
                 <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
                 <div>
-                  <AlertTitle>Comparison History &amp; Price Provenance</AlertTitle>
+                  <AlertTitle>{t("savingsPage.provenanceTitle")}</AlertTitle>
                   <AlertDescription>{data.storage_note}</AlertDescription>
                 </div>
               </div>

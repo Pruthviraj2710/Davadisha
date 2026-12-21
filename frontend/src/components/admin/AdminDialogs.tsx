@@ -5,8 +5,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ApiError } from "@/lib/api";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { useLanguage } from "@/i18n";
+import {
+  formatLocalizedCurrency,
+  formatLocalizedDate,
+  getLocalizedApiErrorMessage,
+  getLocalizedVerificationLabel,
+} from "@/i18n/helpers";
 import type {
   AdminIngredientInput,
   AdminMedicineCreatePayload,
@@ -48,7 +53,7 @@ export function ConfirmActionDialog({
   open,
   title,
   description,
-  confirmLabel = "Confirm",
+  confirmLabel,
   confirmVariant = "default",
   busy = false,
   onConfirm,
@@ -63,6 +68,7 @@ export function ConfirmActionDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useLanguage();
   const titleId = useId();
   const dialogRef = useNativeDialog(open, onCancel);
 
@@ -87,7 +93,7 @@ export function ConfirmActionDialog({
 
         <div className="flex flex-wrap justify-end gap-2.5 pt-2">
           <Button type="button" variant="outline" autoFocus onClick={onCancel} disabled={busy}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button
             type="button"
@@ -95,7 +101,7 @@ export function ConfirmActionDialog({
             onClick={onConfirm}
             disabled={busy}
           >
-            {busy ? "Processing..." : confirmLabel}
+            {busy ? t("common.processing") : confirmLabel ?? t("common.confirm")}
           </Button>
         </div>
       </div>
@@ -126,6 +132,7 @@ export function MedicineFormDialog({
   onSubmitCreate: (payload: AdminMedicineCreatePayload) => Promise<void>;
   onSubmitEdit: (medicineId: number, payload: AdminMedicineUpdatePayload) => Promise<void>;
 }) {
+  const { t } = useLanguage();
   const titleId = useId();
   const dialogRef = useNativeDialog(open, onClose);
 
@@ -203,7 +210,7 @@ export function MedicineFormDialog({
 
     for (const item of cleaned) {
       if (!item.ingredient_name) {
-        setFormError("Each non-empty composition row must specify an active ingredient name.");
+        setFormError(t("adminDialogs.errEmptyIngredient"));
         return null;
       }
     }
@@ -215,14 +222,14 @@ export function MedicineFormDialog({
     setFormError(null);
 
     if (!brandName.trim()) {
-      setFormError("Brand / product name is required.");
+      setFormError(t("adminDialogs.errBrandRequired"));
       return;
     }
 
     if (packSize.trim()) {
       const numericPack = Number(packSize.trim());
       if (!Number.isFinite(numericPack) || numericPack <= 0) {
-        setFormError("Pack size must be a positive number.");
+        setFormError(t("adminDialogs.errPackSizePositive"));
         return;
       }
     }
@@ -233,11 +240,11 @@ export function MedicineFormDialog({
     if (mode === "create" && includeInitialPrice) {
       const mrpNum = Number(initialMrp.trim());
       if (!Number.isFinite(mrpNum) || mrpNum <= 0) {
-        setFormError("Initial MRP must be a positive number.");
+        setFormError(t("adminDialogs.errInitialMrpPositive"));
         return;
       }
       if (!initialSource.trim()) {
-        setFormError("Price source is required when adding an initial price.");
+        setFormError(t("adminDialogs.errPriceSourceRequired"));
         return;
       }
     }
@@ -281,7 +288,7 @@ export function MedicineFormDialog({
       }
     } catch (err) {
       setConfirmStep(false);
-      setFormError(err instanceof ApiError || err instanceof Error ? err.message : "Unable to save medicine record.");
+      setFormError(getLocalizedApiErrorMessage(err, t, t("adminDialogs.errSaveMedicineFailed")));
     }
   };
 
@@ -295,13 +302,15 @@ export function MedicineFormDialog({
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
             <h1 id={titleId} className="text-lg font-bold text-slate-900">
-              {mode === "create" ? "Add Medicine Record" : `Edit Medicine #${initialMedicine?.id}`}
+              {mode === "create"
+                ? t("adminDialogs.addMedicineTitle")
+                : t("adminDialogs.editMedicineTitle", { id: initialMedicine?.id ?? "" })}
             </h1>
             <p className="mt-0.5 text-xs text-slate-600">
-              Changes recompute composition hashes and are recorded in the PostgreSQL admin audit log.
+              {t("adminDialogs.medicineSubtitle")}
             </p>
           </div>
-          <Button type="button" variant="ghost" size="sm" onClick={onClose} aria-label="Close medicine dialog">
+          <Button type="button" variant="ghost" size="sm" onClick={onClose} aria-label={t("adminDialogs.closeMedicineDialogAria")}>
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
@@ -309,7 +318,7 @@ export function MedicineFormDialog({
         <div className="mt-5 space-y-4">
           {formError && (
             <Alert variant="error" role="alert">
-              <AlertTitle>Validation Error</AlertTitle>
+              <AlertTitle>{t("adminDialogs.validationErrorTitle")}</AlertTitle>
               <AlertDescription>{formError}</AlertDescription>
             </Alert>
           )}
@@ -317,7 +326,7 @@ export function MedicineFormDialog({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <label htmlFor="admin-brand-name" className="block text-xs font-medium text-slate-700">
-                Brand / Generic Product Name <span aria-hidden="true">*</span>
+                {t("adminDialogs.brandNameLabel")} <span aria-hidden="true">*</span>
               </label>
               <Input
                 id="admin-brand-name"
@@ -327,13 +336,13 @@ export function MedicineFormDialog({
                   setConfirmStep(false);
                 }}
                 required
-                placeholder="e.g., Dolo 650 Tablet"
+                placeholder={t("adminDialogs.brandNamePlaceholder")}
               />
             </div>
 
             <div className="space-y-1.5">
               <label htmlFor="admin-category" className="block text-xs font-medium text-slate-700">
-                Category
+                {t("adminDialogs.categoryLabel")}
               </label>
               <select
                 id="admin-category"
@@ -344,15 +353,15 @@ export function MedicineFormDialog({
                 }}
                 className="flex min-h-[44px] w-full rounded-lg border border-input bg-white px-3 py-2 text-sm text-slate-900"
               >
-                <option value="branded">Branded</option>
-                <option value="generic">Generic</option>
-                <option value="jan_aushadhi">Jan Aushadhi (PMBI)</option>
+                <option value="branded">{t("category.branded")}</option>
+                <option value="generic">{t("category.generic")}</option>
+                <option value="jan_aushadhi">{t("category.jan_aushadhi")}</option>
               </select>
             </div>
 
             <div className="space-y-1.5">
               <label htmlFor="admin-ja-code" className="block text-xs font-medium text-slate-700">
-                Jan Aushadhi Code (if PMBI)
+                {t("adminDialogs.jaCodeLabel")}
               </label>
               <Input
                 id="admin-ja-code"
@@ -361,13 +370,13 @@ export function MedicineFormDialog({
                   setJaCode(e.target.value);
                   setConfirmStep(false);
                 }}
-                placeholder="Optional PMBI Drug Code"
+                placeholder={t("adminDialogs.jaCodePlaceholder")}
               />
             </div>
 
             <div className="space-y-1.5">
               <label htmlFor="admin-mfg" className="block text-xs font-medium text-slate-700">
-                Manufacturer
+                {t("adminDialogs.mfgLabel")}
               </label>
               <Input
                 id="admin-mfg"
@@ -376,13 +385,13 @@ export function MedicineFormDialog({
                   setManufacturerName(e.target.value);
                   setConfirmStep(false);
                 }}
-                placeholder="e.g., Micro Labs Ltd"
+                placeholder={t("adminDialogs.mfgPlaceholder")}
               />
             </div>
 
             <div className="space-y-1.5">
               <label htmlFor="admin-dosage-form" className="block text-xs font-medium text-slate-700">
-                Dosage Form
+                {t("adminDialogs.dosageFormLabel")}
               </label>
               <Input
                 id="admin-dosage-form"
@@ -391,13 +400,13 @@ export function MedicineFormDialog({
                   setDosageForm(e.target.value);
                   setConfirmStep(false);
                 }}
-                placeholder="e.g., Tablet, Tablet SR, Capsule, Syrup"
+                placeholder={t("adminDialogs.dosageFormPlaceholder")}
               />
             </div>
 
             <div className="space-y-1.5">
               <label htmlFor="admin-route" className="block text-xs font-medium text-slate-700">
-                Route
+                {t("adminDialogs.routeLabel")}
               </label>
               <Input
                 id="admin-route"
@@ -406,14 +415,14 @@ export function MedicineFormDialog({
                   setRoute(e.target.value);
                   setConfirmStep(false);
                 }}
-                placeholder="e.g., Oral, Intravenous, Topical"
+                placeholder={t("adminDialogs.routePlaceholder")}
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
                 <label htmlFor="admin-pack-size" className="block text-xs font-medium text-slate-700">
-                  Pack Size
+                  {t("adminDialogs.packSizeLabel")}
                 </label>
                 <Input
                   id="admin-pack-size"
@@ -429,7 +438,7 @@ export function MedicineFormDialog({
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="admin-pack-unit" className="block text-xs font-medium text-slate-700">
-                  Pack Unit
+                  {t("adminDialogs.packUnitLabel")}
                 </label>
                 <Input
                   id="admin-pack-unit"
@@ -438,14 +447,14 @@ export function MedicineFormDialog({
                     setPackUnit(e.target.value);
                     setConfirmStep(false);
                   }}
-                  placeholder="tablet / ml"
+                  placeholder={t("adminDialogs.packUnitPlaceholder")}
                 />
               </div>
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
               <label htmlFor="admin-pack-label" className="block text-xs font-medium text-slate-700">
-                Pack Label
+                {t("adminDialogs.packLabelField")}
               </label>
               <Input
                 id="admin-pack-label"
@@ -454,7 +463,7 @@ export function MedicineFormDialog({
                   setPackLabel(e.target.value);
                   setConfirmStep(false);
                 }}
-                placeholder="e.g., strip of 10 tablets"
+                placeholder={t("adminDialogs.packLabelPlaceholder")}
               />
             </div>
           </div>
@@ -471,18 +480,18 @@ export function MedicineFormDialog({
               className="h-4 w-4 rounded border-slate-300 accent-emerald-700"
             />
             <label htmlFor="admin-discontinued" className="text-xs font-medium text-slate-700">
-              Mark medicine as discontinued
+              {t("adminDialogs.discontinuedCheckbox")}
             </label>
           </div>
 
           {/* Active Ingredients */}
           <fieldset className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-            <legend className="px-1 text-xs font-semibold text-slate-800">Active Ingredients &amp; Strengths</legend>
+            <legend className="px-1 text-xs font-semibold text-slate-800">{t("adminDialogs.ingredientsLegend")}</legend>
             {ingredients.map((row, idx) => (
               <div key={row.key} className="grid gap-2 sm:grid-cols-[1fr_160px_auto] sm:items-center">
                 <Input
-                  aria-label={`Ingredient ${idx + 1} name`}
-                  placeholder="Active ingredient (e.g., Paracetamol)"
+                  aria-label={t("adminDialogs.ingredientNameAria", { index: idx + 1 })}
+                  placeholder={t("adminDialogs.ingredientNamePlaceholder")}
                   value={row.ingredient_name}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -493,8 +502,8 @@ export function MedicineFormDialog({
                   }}
                 />
                 <Input
-                  aria-label={`Ingredient ${idx + 1} strength`}
-                  placeholder="Strength (e.g., 500mg)"
+                  aria-label={t("adminDialogs.ingredientStrengthAria", { index: idx + 1 })}
+                  placeholder={t("adminDialogs.ingredientStrengthPlaceholder")}
                   value={row.raw_strength_text}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -508,7 +517,7 @@ export function MedicineFormDialog({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-label={`Remove ingredient row ${idx + 1}`}
+                  aria-label={t("adminDialogs.removeIngredientAria", { index: idx + 1 })}
                   onClick={() => {
                     setIngredients((prev) =>
                       prev.length > 1 ? prev.filter((_, i) => i !== idx) : [{ key: "row-0", ingredient_name: "", raw_strength_text: "" }]
@@ -533,13 +542,13 @@ export function MedicineFormDialog({
               }}
             >
               <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              Add Ingredient
+              {t("adminDialogs.addIngredient")}
             </Button>
           </fieldset>
 
           {mode === "create" && (
             <fieldset className="space-y-3 rounded-xl border border-slate-200 p-4">
-              <legend className="px-1 text-xs font-semibold text-slate-800">Optional Initial Price</legend>
+              <legend className="px-1 text-xs font-semibold text-slate-800">{t("adminDialogs.initialPriceLegend")}</legend>
               <div className="flex items-center gap-2">
                 <input
                   id="admin-add-initial-price"
@@ -552,14 +561,14 @@ export function MedicineFormDialog({
                   className="h-4 w-4 rounded border-slate-300 accent-emerald-700"
                 />
                 <label htmlFor="admin-add-initial-price" className="text-xs font-medium text-slate-700">
-                  Include initial unverified price record (pending admin verification)
+                  {t("adminDialogs.includeInitialPriceCheckbox")}
                 </label>
               </div>
               {includeInitialPrice && (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
                     <label htmlFor="admin-init-mrp" className="block text-xs font-medium text-slate-700">
-                      MRP (INR)
+                      {t("adminDialogs.initialMrpLabel")}
                     </label>
                     <Input
                       id="admin-init-mrp"
@@ -569,12 +578,12 @@ export function MedicineFormDialog({
                         setInitialMrp(e.target.value);
                         setConfirmStep(false);
                       }}
-                      placeholder="e.g., 30.00"
+                      placeholder={t("adminDialogs.initialMrpPlaceholder")}
                     />
                   </div>
                   <div className="space-y-1">
                     <label htmlFor="admin-init-source" className="block text-xs font-medium text-slate-700">
-                      Price Source
+                      {t("adminDialogs.initialSourceLabel")}
                     </label>
                     <Input
                       id="admin-init-source"
@@ -583,7 +592,7 @@ export function MedicineFormDialog({
                         setInitialSource(e.target.value);
                         setConfirmStep(false);
                       }}
-                      placeholder="e.g., Manual Packaging Inspection"
+                      placeholder={t("adminDialogs.initialSourcePlaceholder")}
                     />
                   </div>
                 </div>
@@ -593,29 +602,29 @@ export function MedicineFormDialog({
 
           {confirmStep && (
             <Alert variant="warning">
-              <AlertTitle>Confirm Admin Write</AlertTitle>
+              <AlertTitle>{t("adminDialogs.confirmWriteTitle")}</AlertTitle>
               <AlertDescription>
-                Review the composition and metadata above. Click{" "}
-                <strong>{mode === "create" ? "Confirm & Create" : "Confirm & Save Changes"}</strong> to persist to
-                PostgreSQL and record an audit log entry.
+                {t("adminDialogs.confirmWriteDesc", {
+                  action: mode === "create" ? t("adminDialogs.confirmCreate") : t("adminDialogs.confirmSaveChanges"),
+                })}
               </AlertDescription>
             </Alert>
           )}
 
           <div className="flex flex-wrap justify-end gap-2.5 border-t border-slate-200 pt-4">
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={submitting}>
               {submitting
-                ? "Saving..."
+                ? t("common.saving")
                 : confirmStep
                 ? mode === "create"
-                  ? "Confirm & Create"
-                  : "Confirm & Save Changes"
+                  ? t("adminDialogs.confirmCreate")
+                  : t("adminDialogs.confirmSaveChanges")
                 : mode === "create"
-                ? "Review & Create"
-                : "Review Changes"}
+                ? t("adminDialogs.reviewCreate")
+                : t("adminDialogs.reviewChanges")}
             </Button>
           </div>
         </div>
@@ -637,6 +646,7 @@ export function PriceUpdateDialog({
   onClose: () => void;
   onSubmitPrice: (medicineId: number, payload: AdminPriceUpdatePayload) => Promise<void>;
 }) {
+  const { intlLocale, t } = useLanguage();
   const titleId = useId();
   const dialogRef = useNativeDialog(open, onClose);
 
@@ -675,7 +685,7 @@ export function PriceUpdateDialog({
     setFormError(null);
 
     if (!source.trim() || source.trim().length < 2) {
-      setFormError("Price source name is required (at least 2 characters).");
+      setFormError(t("adminDialogs.errSourceMinLen"));
       return;
     }
 
@@ -685,23 +695,23 @@ export function PriceUpdateDialog({
     const sellingVal = cleanSelling ? Number(cleanSelling) : null;
 
     if (cleanMrp && (!Number.isFinite(mrpVal) || (mrpVal ?? -1) < 0)) {
-      setFormError("MRP must be zero or a positive number.");
+      setFormError(t("adminDialogs.errMrpNonNeg"));
       return;
     }
     if (cleanSelling && (!Number.isFinite(sellingVal) || (sellingVal ?? -1) < 0)) {
-      setFormError("Selling price must be zero or a positive number.");
+      setFormError(t("adminDialogs.errSellingNonNeg"));
       return;
     }
     if (!cleanMrp && !cleanSelling && verificationStatus !== "deprecated") {
-      setFormError("Provide an MRP or selling price.");
+      setFormError(t("adminDialogs.errNeedMrpOrSelling"));
       return;
     }
     if (verificationStatus === "verified" && !markVerified) {
-      setFormError("Please check the explicit verification confirmation checkbox to mark this price as verified.");
+      setFormError(t("adminDialogs.errNeedExplicitVerify"));
       return;
     }
     if (verificationStatus === "verified" && !((sellingVal ?? 0) > 0 || (mrpVal ?? 0) > 0)) {
-      setFormError("Verified prices must have a positive MRP or selling price.");
+      setFormError(t("adminDialogs.errVerifiedPositive"));
       return;
     }
 
@@ -724,7 +734,7 @@ export function PriceUpdateDialog({
       });
     } catch (err) {
       setConfirmStep(false);
-      setFormError(err instanceof ApiError || err instanceof Error ? err.message : "Failed to update price.");
+      setFormError(getLocalizedApiErrorMessage(err, t, t("adminDialogs.errPriceUpdateFailed")));
     }
   };
 
@@ -738,13 +748,13 @@ export function PriceUpdateDialog({
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
             <h1 id={titleId} className="text-lg font-bold text-slate-900">
-              Update Price &amp; Provenance
+              {t("adminDialogs.priceDialogTitle")}
             </h1>
             <p className="mt-0.5 text-xs text-slate-600">
               {medicine?.brand_name} (ID #{medicine?.id})
             </p>
           </div>
-          <Button type="button" variant="ghost" size="sm" onClick={onClose} aria-label="Close price dialog">
+          <Button type="button" variant="ghost" size="sm" onClick={onClose} aria-label={t("adminDialogs.closePriceDialogAria")}>
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
@@ -753,29 +763,39 @@ export function PriceUpdateDialog({
           {medicine?.current_price && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
               <div>
-                <span className="font-semibold text-slate-700">Current: </span>
+                <span className="font-semibold text-slate-700">{t("adminDialogs.currentPriceLabel")} </span>
                 <span className="tabular-nums text-slate-900">
-                  {formatCurrency(
+                  {formatLocalizedCurrency(
                     medicine.current_price.selling_price ?? medicine.current_price.mrp,
-                    medicine.current_price.currency
+                    medicine.current_price.currency,
+                    intlLocale,
+                    t("common.unavailable")
                   )}
                 </span>{" "}
                 <span className="text-slate-500">({medicine.current_price.source})</span>
               </div>
               <div className="flex items-center gap-2">
                 {medicine.current_price.verified ? (
-                  <Badge variant="emerald">Verified</Badge>
+                  <Badge variant="emerald">{t("common.verified")}</Badge>
                 ) : (
-                  <Badge variant="amber">{medicine.current_price.verification_status}</Badge>
+                  <Badge variant="amber">
+                    {getLocalizedVerificationLabel(
+                      medicine.current_price.verification_status,
+                      t,
+                      t("common.unverified")
+                    )}
+                  </Badge>
                 )}
-                <span className="text-slate-500">{formatDate(medicine.current_price.last_updated)}</span>
+                <span className="text-slate-500">
+                  {formatLocalizedDate(medicine.current_price.last_updated, intlLocale, t("common.dateUnavailable"))}
+                </span>
               </div>
             </div>
           )}
 
           {formError && (
             <Alert variant="error" role="alert">
-              <AlertTitle>Price Update Rejected</AlertTitle>
+              <AlertTitle>{t("adminDialogs.priceRejectedTitle")}</AlertTitle>
               <AlertDescription>{formError}</AlertDescription>
             </Alert>
           )}
@@ -783,7 +803,7 @@ export function PriceUpdateDialog({
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1">
               <label htmlFor="price-mrp" className="block text-xs font-medium text-slate-700">
-                MRP
+                {t("adminDialogs.mrpLabel")}
               </label>
               <Input
                 id="price-mrp"
@@ -793,13 +813,13 @@ export function PriceUpdateDialog({
                   setMrp(e.target.value);
                   setConfirmStep(false);
                 }}
-                placeholder="e.g., 30.00"
+                placeholder={t("adminDialogs.initialMrpPlaceholder")}
               />
             </div>
 
             <div className="space-y-1">
               <label htmlFor="price-selling" className="block text-xs font-medium text-slate-700">
-                Selling Price
+                {t("adminDialogs.sellingPriceLabel")}
               </label>
               <Input
                 id="price-selling"
@@ -809,13 +829,13 @@ export function PriceUpdateDialog({
                   setSellingPrice(e.target.value);
                   setConfirmStep(false);
                 }}
-                placeholder="Optional"
+                placeholder={t("adminDialogs.sellingPlaceholder")}
               />
             </div>
 
             <div className="space-y-1">
               <label htmlFor="price-date" className="block text-xs font-medium text-slate-700">
-                Effective Date
+                {t("adminDialogs.effectiveDateLabel")}
               </label>
               <Input
                 id="price-date"
@@ -832,7 +852,7 @@ export function PriceUpdateDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <label htmlFor="price-source" className="block text-xs font-medium text-slate-700">
-                Price Source <span aria-hidden="true">*</span>
+                {t("adminDialogs.priceSourceLabel")} <span aria-hidden="true">*</span>
               </label>
               <Input
                 id="price-source"
@@ -842,13 +862,13 @@ export function PriceUpdateDialog({
                   setSource(e.target.value);
                   setConfirmStep(false);
                 }}
-                placeholder="e.g., PMBI Jan Aushadhi Rate Card"
+                placeholder={t("adminDialogs.priceSourcePlaceholder")}
               />
             </div>
 
             <div className="space-y-1">
               <label htmlFor="price-status" className="block text-xs font-medium text-slate-700">
-                Verification Status
+                {t("adminDialogs.verificationStatusLabel")}
               </label>
               <select
                 id="price-status"
@@ -861,16 +881,16 @@ export function PriceUpdateDialog({
                 }}
                 className="flex min-h-[44px] w-full rounded-lg border border-input bg-white px-3 py-2 text-sm text-slate-900"
               >
-                <option value="pending_review">pending_review</option>
-                <option value="unverified">unverified</option>
-                <option value="verified">verified</option>
-                <option value="deprecated">deprecated</option>
+                <option value="pending_review">{t("verification.pending_review")}</option>
+                <option value="unverified">{t("verification.unverified")}</option>
+                <option value="verified">{t("verification.verified")}</option>
+                <option value="deprecated">{t("verification.deprecated")}</option>
               </select>
             </div>
 
             <div className="space-y-1">
               <label htmlFor="price-source-url" className="block text-xs font-medium text-slate-700">
-                Source URL
+                {t("adminDialogs.sourceUrlLabel")}
               </label>
               <Input
                 id="price-source-url"
@@ -885,7 +905,7 @@ export function PriceUpdateDialog({
 
             <div className="space-y-1">
               <label htmlFor="price-source-ref" className="block text-xs font-medium text-slate-700">
-                Source Reference
+                {t("adminDialogs.sourceRefLabel")}
               </label>
               <Input
                 id="price-source-ref"
@@ -894,7 +914,7 @@ export function PriceUpdateDialog({
                   setSourceReference(e.target.value);
                   setConfirmStep(false);
                 }}
-                placeholder="Circular / invoice / drug code"
+                placeholder={t("adminDialogs.sourceRefPlaceholder")}
               />
             </div>
           </div>
@@ -915,9 +935,9 @@ export function PriceUpdateDialog({
                 <label htmlFor="price-explicit-verify" className="text-xs font-medium leading-relaxed text-emerald-950">
                   <span className="inline-flex items-center gap-1 font-semibold">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-                    Explicitly confirm price verification:
+                    {t("adminDialogs.explicitVerifyLead")}
                   </span>{" "}
-                  I verified this price directly against the cited source and effective date.
+                  {t("adminDialogs.explicitVerifyBody")}
                 </label>
               </div>
             </div>
@@ -925,20 +945,23 @@ export function PriceUpdateDialog({
 
           {confirmStep && (
             <Alert variant="warning">
-              <AlertTitle>Confirm Price Update</AlertTitle>
+              <AlertTitle>{t("adminDialogs.confirmPriceTitle")}</AlertTitle>
               <AlertDescription>
-                Previous current price rows will be archived (`is_current = false`), this price becomes active, and an
-                audit log entry will be recorded.
+                {t("adminDialogs.confirmPriceDesc")}
               </AlertDescription>
             </Alert>
           )}
 
           <div className="flex flex-wrap justify-end gap-2.5 border-t border-slate-200 pt-4">
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? "Saving..." : confirmStep ? "Confirm & Update Price" : "Review Price Update"}
+              {submitting
+                ? t("common.saving")
+                : confirmStep
+                ? t("adminDialogs.confirmUpdatePrice")
+                : t("adminDialogs.reviewPriceUpdate")}
             </Button>
           </div>
         </div>

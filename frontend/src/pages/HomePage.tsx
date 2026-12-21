@@ -17,12 +17,15 @@ import { PageLayout } from "@/components/layout/PageLayout";
 import { MedicineSearchBar } from "@/components/medicine/MedicineSearchBar";
 import { ErrorStateCard, LoadingCardGrid } from "@/components/medicine/StatusStates";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useLanguage } from "@/i18n";
+import { formatLocalizedNumber, getLocalizedPopularCategory } from "@/i18n/helpers";
 import { fetchPopularCategories } from "@/lib/api";
 import type { PopularCategoryItem } from "@/types/medicine";
 
 const CATEGORY_ICON_LIST = [HeartPulse, FlaskConical, Pill, Stethoscope];
 
 export function HomePage() {
+  const { intlLocale, t } = useLanguage();
   const [categories, setCategories] = useState<PopularCategoryItem[]>([]);
   const [catLoading, setCatLoading] = useState(true);
   const [catError, setCatError] = useState<unknown>(null);
@@ -44,7 +47,10 @@ export function HomePage() {
   };
 
   useEffect(() => {
-    document.title = "DavaDisha — Affordable Medicine Discovery";
+    document.title = t("home.pageTitle");
+  }, [t]);
+
+  useEffect(() => {
     const controller = new AbortController();
     loadCategories(controller.signal);
     return () => controller.abort();
@@ -57,7 +63,7 @@ export function HomePage() {
         <div className="max-w-3xl space-y-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">
             <ShieldCheck className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-            <span>Composition-verified generic &amp; Jan Aushadhi discovery</span>
+            <span>{t("home.heroBadge")}</span>
           </div>
 
           <div className="space-y-3">
@@ -66,11 +72,10 @@ export function HomePage() {
               tabIndex={-1}
               className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl"
             >
-              Find exact-composition affordable medicine alternatives with clarity.
+              {t("home.heroTitle")}
             </h1>
             <p className="text-base leading-relaxed text-slate-600 sm:text-lg">
-              Search branded or generic medicines to verify active ingredients, strengths, dosage forms, and
-              real unit-price comparisons against Jan Aushadhi and generic catalogs.
+              {t("home.heroSubtitle")}
             </p>
           </div>
 
@@ -83,10 +88,9 @@ export function HomePage() {
                 <FileUp className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">Have a doctor&apos;s prescription?</h2>
+                <h2 className="text-sm font-semibold text-slate-900">{t("home.ocrTitle")}</h2>
                 <p className="text-xs leading-relaxed text-slate-700">
-                  Upload a prescription image or PDF to extract medicine names with Tesseract OCR and verify
-                  matches against the database.
+                  {t("home.ocrSubtitle")}
                 </p>
               </div>
             </div>
@@ -95,7 +99,7 @@ export function HomePage() {
               className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-900 hover:bg-emerald-100"
             >
               <FileUp className="h-4 w-4" aria-hidden="true" />
-              <span>Upload Prescription</span>
+              <span>{t("home.ocrButton")}</span>
             </Link>
           </div>
         </div>
@@ -106,17 +110,17 @@ export function HomePage() {
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 id="categories-heading" className="text-2xl font-bold tracking-tight text-slate-900">
-              Popular Medicine Categories
+              {t("home.categoriesHeading")}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Browse active database categories sourced directly from the backend catalog.
+              {t("home.categoriesSubheading")}
             </p>
           </div>
           <Link
             to="/search"
             className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-800 hover:text-emerald-900"
           >
-            <span>Explore full catalog</span>
+            <span>{t("home.exploreCatalog")}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
@@ -125,7 +129,7 @@ export function HomePage() {
 
         {!catLoading && Boolean(catError) && (
           <ErrorStateCard
-            title="Popular categories unavailable"
+            title={t("home.categoriesErrorTitle")}
             error={catError}
             onRetry={() => loadCategories()}
           />
@@ -134,8 +138,7 @@ export function HomePage() {
         {!catLoading && !catError && categories.length === 0 && (
           <Card className="border-dashed">
             <CardContent className="p-6 text-sm text-slate-600">
-              No medicine categories were returned by the backend catalog yet. Use the search bar above to look up
-              any medicine by brand or active ingredient.
+              {t("home.categoriesEmpty")}
             </CardContent>
           </Card>
         )}
@@ -144,6 +147,7 @@ export function HomePage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {categories.map((cat, idx) => {
               const Icon = CATEGORY_ICON_LIST[idx % CATEGORY_ICON_LIST.length];
+              const localizedCat = getLocalizedPopularCategory(cat.slug, cat.label, cat.description, t);
               return (
                 <Link
                   key={cat.slug}
@@ -155,14 +159,14 @@ export function HomePage() {
                       <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
                         <Icon className="h-5 w-5" aria-hidden="true" />
                       </span>
-                      <CardTitle className="text-base">{cat.label}</CardTitle>
-                      <CardDescription>{cat.description}</CardDescription>
+                      <CardTitle className="text-base">{localizedCat.label}</CardTitle>
+                      <CardDescription>{localizedCat.description}</CardDescription>
                     </CardHeader>
                     <CardContent>
                       <p className="text-xs font-medium text-emerald-800 tabular-nums">
                         {cat.medicine_count !== null
-                          ? `${cat.medicine_count.toLocaleString("en-IN")} records`
-                          : "View medicines"}
+                          ? t("home.recordsCount", { count: formatLocalizedNumber(cat.medicine_count, intlLocale) })
+                          : t("home.viewMedicines")}
                       </p>
                     </CardContent>
                   </Card>
@@ -177,10 +181,10 @@ export function HomePage() {
       <section className="mt-14 space-y-5" aria-labelledby="how-it-works-heading">
         <div>
           <h2 id="how-it-works-heading" className="text-2xl font-bold tracking-tight text-slate-900">
-            How DavaDisha Works
+            {t("home.howItWorksHeading")}
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            Built for clinical safety first, transparent unit pricing second.
+            {t("home.howItWorksSubheading")}
           </p>
         </div>
 
@@ -194,12 +198,11 @@ export function HomePage() {
                   </span>
                   <Search className="h-5 w-5 text-emerald-700" aria-hidden="true" />
                 </div>
-                <CardTitle className="pt-2 text-base">Search Brand or Active Salt</CardTitle>
+                <CardTitle className="pt-2 text-base">{t("home.step1Title")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-sm leading-relaxed text-slate-600">
-                  Enter a branded medicine or generic salt name to query verified PostgreSQL catalog entries and
-                  manufacturer details.
+                  {t("home.step1Desc")}
                 </p>
               </CardContent>
             </Card>
@@ -214,12 +217,11 @@ export function HomePage() {
                   </span>
                   <CheckCircle2 className="h-5 w-5 text-emerald-700" aria-hidden="true" />
                 </div>
-                <CardTitle className="pt-2 text-base">Verify Exact Composition Match</CardTitle>
+                <CardTitle className="pt-2 text-base">{t("home.step2Title")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-sm leading-relaxed text-slate-600">
-                  Every active ingredient, strength, compatible unit, dosage form, route, and release profile is
-                  checked deterministically before comparing prices.
+                  {t("home.step2Desc")}
                 </p>
               </CardContent>
             </Card>
@@ -234,12 +236,11 @@ export function HomePage() {
                   </span>
                   <BadgeIndianRupee className="h-5 w-5 text-emerald-700" aria-hidden="true" />
                 </div>
-                <CardTitle className="pt-2 text-base">Compare Unit Prices &amp; Savings</CardTitle>
+                <CardTitle className="pt-2 text-base">{t("home.step3Title")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-sm leading-relaxed text-slate-600">
-                  Compare true per-unit costs across pack sizes, inspect price verification dates and sources, and
-                  spot verified Jan Aushadhi options when available.
+                  {t("home.step3Desc")}
                 </p>
               </CardContent>
             </Card>

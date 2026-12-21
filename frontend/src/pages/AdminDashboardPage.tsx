@@ -12,6 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useLanguage } from "@/i18n";
+import { getLocalizedApiErrorMessage, getLocalizedVerificationLabel } from "@/i18n/helpers";
 import {
   type AdminMedicinesParams,
   ApiError,
@@ -42,6 +44,7 @@ const ADMIN_TOKEN_STORAGE_KEY = "davadisha_admin_jwt";
 type AdminTab = "overview" | "catalog" | "pricing" | "imports";
 
 export function AdminDashboardPage() {
+  const { t } = useLanguage();
   const emailId = useId();
   const passwordId = useId();
 
@@ -96,8 +99,8 @@ export function AdminDashboardPage() {
   }, []);
 
   useEffect(() => {
-    document.title = "Admin Dashboard | DavaDisha";
-  }, []);
+    document.title = t("adminPage.pageTitle");
+  }, [t]);
 
   // Validate stored token on mount or token change
   useEffect(() => {
@@ -111,7 +114,7 @@ export function AdminDashboardPage() {
     fetchCurrentAuthUser(token, controller.signal)
       .then((user) => {
         if (user.role !== "admin") {
-          clearSession("Administrator role is required. Ordinary user accounts cannot access the Admin Dashboard.");
+          clearSession(t("adminPage.roleRequired"));
           return;
         }
         setCurrentUser(user);
@@ -119,11 +122,11 @@ export function AdminDashboardPage() {
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
-        clearSession("Admin session expired or unauthorized. Please sign in again.");
+        clearSession(t("adminPage.sessionExpired"));
       })
       .finally(() => setAuthChecking(false));
     return () => controller.abort();
-  }, [token, clearSession]);
+  }, [token, clearSession, t]);
 
   const loadOverviewAndImports = useCallback(
     (activeToken: string, signal?: AbortSignal) => {
@@ -191,7 +194,7 @@ export function AdminDashboardPage() {
     try {
       const res = await loginAdmin(loginEmail.trim(), loginPassword);
       if (res.user.role !== "admin") {
-        setAuthError("Access denied: this account does not have administrator privileges.");
+        setAuthError(t("adminPage.roleDeniedError"));
         return;
       }
       try {
@@ -203,7 +206,7 @@ export function AdminDashboardPage() {
       setToken(res.access_token);
       setCurrentUser(res.user);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : "Sign in failed.");
+      setAuthError(getLocalizedApiErrorMessage(err, t, t("adminPage.signInFailed")));
     } finally {
       setLoginLoading(false);
     }
@@ -223,7 +226,7 @@ export function AdminDashboardPage() {
     try {
       const created = await createAdminMedicine(token, payload);
       setMedDialogState({ open: false, mode: "create", medicine: null });
-      setActionBanner(`Created medicine record "${created.brand_name}" (ID #${created.id}).`);
+      setActionBanner(t("adminPage.bannerCreated", { brand: created.brand_name, id: created.id }));
       refreshAllAdminViews();
     } finally {
       setDialogSubmitting(false);
@@ -236,7 +239,7 @@ export function AdminDashboardPage() {
     try {
       const updated = await updateAdminMedicine(token, medicineId, payload);
       setMedDialogState({ open: false, mode: "edit", medicine: null });
-      setActionBanner(`Updated medicine record "${updated.brand_name}" (ID #${updated.id}).`);
+      setActionBanner(t("adminPage.bannerUpdated", { brand: updated.brand_name, id: updated.id }));
       refreshAllAdminViews();
     } finally {
       setDialogSubmitting(false);
@@ -249,9 +252,14 @@ export function AdminDashboardPage() {
     try {
       const updated = await updateAdminMedicinePrice(token, medicineId, payload);
       setPriceDialogMedicine(null);
-      setActionBanner(
-        `Updated price for "${updated.brand_name}" (${updated.current_price?.verification_status ?? "updated"}).`
-      );
+      const statusLabel = updated.current_price?.verification_status
+        ? getLocalizedVerificationLabel(
+            updated.current_price.verification_status,
+            t,
+            updated.current_price.verification_status
+          )
+        : t("common.unavailable");
+      setActionBanner(t("adminPage.bannerPriceUpdated", { brand: updated.brand_name, status: statusLabel }));
       refreshAllAdminViews();
     } finally {
       setDialogSubmitting(false);
@@ -265,7 +273,7 @@ export function AdminDashboardPage() {
     sourceUrl?: string;
     licence?: string;
   }) => {
-    if (!token) throw new Error("Admin session missing.");
+    if (!token) throw new Error(t("adminPage.sessionMissing"));
     const res = await uploadAdminDatasetImport(token, params);
     refreshAllAdminViews();
     return res;
@@ -305,7 +313,7 @@ export function AdminDashboardPage() {
       {authChecking ? (
         <div className="space-y-4">
           <h1 id="main-heading" tabIndex={-1} className="sr-only">
-            Verifying administrator session
+            {t("adminPage.verifyingSession")}
           </h1>
           <LoadingCardGrid count={2} />
         </div>
@@ -315,29 +323,29 @@ export function AdminDashboardPage() {
             <CardHeader className="space-y-2">
               <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">
                 <Lock className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-                <span>Restricted Access</span>
+                <span>{t("adminPage.restrictedAccess")}</span>
               </div>
               <CardTitle>
                 <h1 id="main-heading" tabIndex={-1} className="text-2xl font-bold text-slate-900">
-                  Admin Sign In
+                  {t("adminPage.loginTitle")}
                 </h1>
               </CardTitle>
               <CardDescription>
-                Sign in with an administrator account to curate medicines, verify pricing sources, and import datasets.
+                {t("adminPage.loginSubtitle")}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleLogin} className="space-y-4">
                 {authError && (
                   <Alert variant="error" role="alert">
-                    <AlertTitle>Authentication Required</AlertTitle>
+                    <AlertTitle>{t("adminPage.authRequiredTitle")}</AlertTitle>
                     <AlertDescription>{authError}</AlertDescription>
                   </Alert>
                 )}
 
                 <div className="space-y-1.5">
                   <label htmlFor={emailId} className="block text-xs font-medium text-slate-700">
-                    Admin Email
+                    {t("adminPage.emailLabel")}
                   </label>
                   <Input
                     id={emailId}
@@ -350,13 +358,13 @@ export function AdminDashboardPage() {
                     spellCheck={false}
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
-                    placeholder="Enter administrator email"
+                    placeholder={t("adminPage.emailPlaceholder")}
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <label htmlFor={passwordId} className="block text-xs font-medium text-slate-700">
-                    Password
+                    {t("adminPage.passwordLabel")}
                   </label>
                   <div className="relative flex items-center gap-2">
                     <Input
@@ -372,7 +380,7 @@ export function AdminDashboardPage() {
                     <button
                       type="button"
                       aria-pressed={showPassword}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-label={showPassword ? t("adminPage.hidePassword") : t("adminPage.showPassword")}
                       onClick={() => setShowPassword((prev) => !prev)}
                       className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
                     >
@@ -382,7 +390,7 @@ export function AdminDashboardPage() {
                 </div>
 
                 <Button type="submit" disabled={loginLoading} className="min-h-[44px] w-full">
-                  {loginLoading ? "Signing in..." : "Sign In to Admin Dashboard"}
+                  {loginLoading ? t("adminPage.signingIn") : t("adminPage.signIn")}
                 </Button>
               </form>
             </CardContent>
@@ -396,28 +404,27 @@ export function AdminDashboardPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="emerald">
                   <ShieldCheck className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                  Admin Authorized
+                  {t("adminPage.adminBadge")}
                 </Badge>
                 <span className="text-xs text-slate-600">{currentUser.email}</span>
               </div>
               <h1 id="main-heading" tabIndex={-1} className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                DavaDisha Admin Dashboard
+                {t("adminPage.heading")}
               </h1>
               <p className="text-sm text-slate-600">
-                Manage PostgreSQL medicine records, resolve incomplete compositions, verify price provenance, and import
-                datasets safely.
+                {t("adminPage.subheading")}
               </p>
             </div>
 
             <Button type="button" variant="outline" onClick={() => clearSession()}>
               <LogOut className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Sign Out
+              {t("adminPage.signOut")}
             </Button>
           </div>
 
           {actionBanner && (
             <Alert variant="success" role="status">
-              <AlertTitle>Admin Action Recorded</AlertTitle>
+              <AlertTitle>{t("adminPage.actionRecorded")}</AlertTitle>
               <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                 <span>{actionBanner}</span>
                 <button
@@ -425,20 +432,20 @@ export function AdminDashboardPage() {
                   onClick={() => setActionBanner(null)}
                   className="text-xs font-semibold underline"
                 >
-                  Dismiss
+                  {t("adminPage.dismiss")}
                 </button>
               </AlertDescription>
             </Alert>
           )}
 
           {/* Section Switcher */}
-          <nav aria-label="Admin sections" className="flex flex-wrap gap-2">
+          <nav aria-label={t("adminPage.tabsAria")} className="flex flex-wrap gap-2">
             {(
               [
-                ["overview", "Overview & Data Quality"],
-                ["catalog", "Medicines & Compositions"],
-                ["pricing", "Price Verification"],
-                ["imports", "Import Datasets"],
+                ["overview", t("adminPage.tabOverview")],
+                ["catalog", t("adminPage.tabCatalog")],
+                ["pricing", t("adminPage.tabPricing")],
+                ["imports", t("adminPage.tabImports")],
               ] as const
             ).map(([tabKey, label]) => {
               const isCurrent = activeTab === tabKey;
@@ -466,7 +473,7 @@ export function AdminDashboardPage() {
               {overviewLoading && <LoadingCardGrid count={4} />}
               {!overviewLoading && Boolean(overviewError) && (
                 <ErrorStateCard
-                  title="Unable to load admin overview"
+                  title={t("adminPage.overviewErrorTitle")}
                   error={overviewError}
                   onRetry={() => loadOverviewAndImports(token)}
                 />

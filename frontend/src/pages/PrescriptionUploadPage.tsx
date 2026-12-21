@@ -22,6 +22,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useLanguage } from "@/i18n";
+import { getLocalizedApiErrorMessage } from "@/i18n/helpers";
 import { rematchPrescriptionNames, uploadPrescriptionFile } from "@/lib/api";
 import { formatCompositionLine } from "@/lib/format";
 import type {
@@ -48,6 +50,7 @@ function formatFileSize(bytes: number): string {
 }
 
 export function PrescriptionUploadPage() {
+  const { t } = useLanguage();
   const fileInputId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -68,8 +71,8 @@ export function PrescriptionUploadPage() {
   const [editedNames, setEditedNames] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    document.title = "Prescription Upload & OCR | DavaDisha";
-  }, []);
+    document.title = t("ocrPage.pageTitle");
+  }, [t]);
 
   const applyMatchPayload = (
     nextCandidates: ExtractedMedicineCandidate[],
@@ -92,17 +95,15 @@ export function PrescriptionUploadPage() {
     setApiError(null);
 
     if (!isAllowedFile(file)) {
-      setValidationError(
-        "Unsupported file format. Please upload a PNG, JPG, WEBP, TIFF, BMP image or a PDF document."
-      );
+      setValidationError(t("ocrPage.invalidFileType"));
       return;
     }
     if (file.size === 0) {
-      setValidationError("The selected file is empty.");
+      setValidationError(t("ocrPage.emptyFile"));
       return;
     }
     if (file.size > MAX_UPLOAD_BYTES) {
-      setValidationError("File exceeds the 10 MB upload limit.");
+      setValidationError(t("ocrPage.fileTooLarge"));
       return;
     }
 
@@ -154,7 +155,7 @@ export function PrescriptionUploadPage() {
       .filter((name) => name.length > 0);
 
     if (namesToMatch.length === 0) {
-      setValidationError("Enter at least one medicine name before re-matching.");
+      setValidationError(t("ocrPage.emptyRematchError"));
       return;
     }
     setValidationError(null);
@@ -175,13 +176,13 @@ export function PrescriptionUploadPage() {
     const newId = `manual-add-${Date.now()}`;
     const newCandidate: ExtractedMedicineCandidate = {
       candidate_id: newId,
-      raw_line: "Manual entry",
+      raw_line: t("ocrPage.manualRawLine"),
       extracted_name: "",
       ocr_confidence: null,
-      extraction_reason: "Added manually by user",
+      extraction_reason: t("ocrPage.manualReason"),
       confidence_status: "unmatched",
       needs_review: true,
-      review_reason: "Enter a medicine name and click Re-match to verify against PostgreSQL.",
+      review_reason: t("ocrPage.manualReviewReason"),
       matched_medicines: [],
     };
     setCandidates((prev) => [...prev, newCandidate]);
@@ -214,12 +215,10 @@ export function PrescriptionUploadPage() {
       <div className="space-y-8">
         <div className="space-y-2">
           <h1 id="main-heading" tabIndex={-1} className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            Prescription Upload &amp; OCR Verification
+            {t("ocrPage.heading")}
           </h1>
           <p className="max-w-3xl text-sm leading-relaxed text-slate-600">
-            Upload a prescription image or PDF to extract text via Tesseract OCR, review and correct extracted
-            medicine names, and match them against real PostgreSQL catalog records. Files are processed in memory
-            and never stored permanently.
+            {t("ocrPage.subheading")}
           </p>
         </div>
 
@@ -228,10 +227,10 @@ export function PrescriptionUploadPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               <FileUp className="h-5 w-5 text-emerald-700" aria-hidden="true" />
-              <span>Upload Prescription Image or PDF</span>
+              <span>{t("ocrPage.step1Title")}</span>
             </CardTitle>
             <CardDescription>
-              Accepted formats: PNG, JPG, WEBP, TIFF, BMP, or PDF (max 10 MB, up to 10 PDF pages).
+              {t("ocrPage.step1Desc")}
             </CardDescription>
           </CardHeader>
 
@@ -255,10 +254,10 @@ export function PrescriptionUploadPage() {
 
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-slate-900">
-                  Drag and drop your prescription here, or browse from your device
+                  {t("ocrPage.dropzoneTitle")}
                 </p>
                 <p className="text-xs text-slate-600">
-                  Uncertain OCR lines are always flagged for manual review before searching.
+                  {t("ocrPage.dropzoneHint")}
                 </p>
               </div>
 
@@ -278,11 +277,11 @@ export function PrescriptionUploadPage() {
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <FileUp className="h-4 w-4" aria-hidden="true" />
-                  <span>{selectedFile ? "Upload Another File" : "Choose Prescription File"}</span>
+                  <span>{selectedFile ? t("ocrPage.uploadAnotherFile") : t("ocrPage.chooseFile")}</span>
                 </Button>
                 {(selectedFile || ocrMeta) && (
                   <Button type="button" variant="outline" disabled={uploading} onClick={handleReset}>
-                    Clear
+                    {t("ocrPage.clear")}
                   </Button>
                 )}
               </div>
@@ -303,15 +302,15 @@ export function PrescriptionUploadPage() {
                 <div className="flex items-center justify-between text-xs font-semibold text-emerald-950">
                   <span>
                     {uploadProgress < 100
-                      ? "Uploading prescription..."
-                      : "Running Tesseract OCR and matching against PostgreSQL..."}
+                      ? t("ocrPage.uploadingProgress")
+                      : t("ocrPage.matchingProgress")}
                   </span>
                   <span className="tabular-nums">{uploadProgress}%</span>
                 </div>
                 <progress
                   value={uploadProgress}
                   max={100}
-                  aria-label="Prescription upload progress"
+                  aria-label={t("ocrPage.progressAria")}
                   className="h-2.5 w-full overflow-hidden rounded-full accent-emerald-700"
                 />
               </div>
@@ -319,15 +318,15 @@ export function PrescriptionUploadPage() {
 
             {validationError && (
               <Alert variant="error" role="alert">
-                <AlertTitle>Invalid file or input</AlertTitle>
+                <AlertTitle>{t("ocrPage.invalidInputTitle")}</AlertTitle>
                 <AlertDescription>{validationError}</AlertDescription>
               </Alert>
             )}
 
             {Boolean(apiError) && (
               <ErrorStateCard
-                title="Prescription OCR failed"
-                error={apiError}
+                title={t("ocrPage.uploadFailedTitle")}
+                error={apiError ? getLocalizedApiErrorMessage(apiError, t) : apiError}
                 onRetry={selectedFile ? () => void handleFileSelection(selectedFile) : undefined}
               />
             )}
@@ -342,7 +341,7 @@ export function PrescriptionUploadPage() {
                 <div className="flex items-start gap-2.5">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-800" aria-hidden="true" />
                   <div>
-                    <AlertTitle>Verification Notices</AlertTitle>
+                    <AlertTitle>{t("ocrPage.warningsTitle")}</AlertTitle>
                     <ul className="mt-1 list-disc space-y-1 pl-4 text-xs">
                       {ocrMeta.warnings.map((w, idx) => (
                         <li key={idx}>{w}</li>
@@ -358,16 +357,15 @@ export function PrescriptionUploadPage() {
               <CardHeader>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <CardTitle className="text-lg">Extracted Medicine Names &amp; Database Matches</CardTitle>
+                    <CardTitle className="text-lg">{t("ocrPage.extractedTitle")}</CardTitle>
                     <CardDescription>
-                      Review and correct any OCR-extracted medicine name below, then re-match against PostgreSQL
-                      or search directly.
+                      {t("ocrPage.extractedDesc")}
                     </CardDescription>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button type="button" variant="outline" size="sm" onClick={handleAddManualCandidate}>
                       <Plus className="h-4 w-4" aria-hidden="true" />
-                      <span>Add Medicine</span>
+                      <span>{t("ocrPage.addMedicine")}</span>
                     </Button>
                     <Button
                       type="button"
@@ -376,7 +374,7 @@ export function PrescriptionUploadPage() {
                       onClick={() => void handleRematchEditedNames()}
                     >
                       <RefreshCw className={`h-4 w-4 ${rematching ? "animate-spin" : ""}`} aria-hidden="true" />
-                      <span>{rematching ? "Re-matching..." : "Re-match Edited Names"}</span>
+                      <span>{rematching ? t("ocrPage.rematching") : t("ocrPage.rematchAll")}</span>
                     </Button>
                   </div>
                 </div>
@@ -385,9 +383,9 @@ export function PrescriptionUploadPage() {
               <CardContent className="space-y-4">
                 {candidates.length === 0 ? (
                   <EmptyStateCard
-                    title="No medicine names extracted"
-                    description="Tesseract OCR did not detect clear medicine lines. Check the raw OCR text below or click 'Add Medicine' to type names manually."
-                    actionLabel="Add Medicine Manually"
+                    title={t("ocrPage.noCandidatesTitle")}
+                    description={t("ocrPage.noCandidatesDesc")}
+                    actionLabel={t("ocrPage.addMedicineManually")}
                     onAction={handleAddManualCandidate}
                   />
                 ) : (
@@ -406,24 +404,24 @@ export function PrescriptionUploadPage() {
                               {cand.confidence_status === "high_confidence" && (
                                 <Badge variant="emerald">
                                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span>High Confidence Match</span>
+                                  <span>{t("ocrPage.confidenceHigh")}</span>
                                 </Badge>
                               )}
                               {cand.confidence_status === "needs_review" && (
                                 <Badge variant="amber">
                                   <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span>Needs Review</span>
+                                  <span>{t("ocrPage.confidenceReview")}</span>
                                 </Badge>
                               )}
                               {cand.confidence_status === "unmatched" && (
                                 <Badge variant="red">
                                   <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span>Unmatched</span>
+                                  <span>{t("ocrPage.confidenceUnmatched")}</span>
                                 </Badge>
                               )}
                               {cand.ocr_confidence !== null && (
                                 <span className="text-xs text-slate-500 tabular-nums">
-                                  OCR confidence: {cand.ocr_confidence.toFixed(1)}%
+                                  {t("ocrPage.ocrConfidence", { pct: cand.ocr_confidence.toFixed(1) })}
                                 </span>
                               )}
                             </div>
@@ -432,7 +430,9 @@ export function PrescriptionUploadPage() {
                               type="button"
                               variant="ghost"
                               size="sm"
-                              aria-label={`Remove ${currentText || "medicine row"}`}
+                              aria-label={t("ocrPage.removeAria", {
+                                name: currentText || t("ocrPage.medicineRowFallback"),
+                              })}
                               onClick={() => handleRemoveCandidate(cand.candidate_id)}
                             >
                               <Trash2 className="h-4 w-4 text-slate-500" aria-hidden="true" />
@@ -441,7 +441,7 @@ export function PrescriptionUploadPage() {
 
                           <div className="space-y-1.5">
                             <label htmlFor={editInputId} className="block text-xs font-medium text-slate-700">
-                              Editable medicine name (OCR line: <span className="font-mono">{cand.raw_line}</span>)
+                              {t("ocrPage.editableLabel", { line: cand.raw_line })}
                             </label>
                             <div className="flex flex-col gap-2 sm:flex-row">
                               <Input
@@ -450,7 +450,7 @@ export function PrescriptionUploadPage() {
                                 onChange={(e) =>
                                   setEditedNames((prev) => ({ ...prev, [cand.candidate_id]: e.target.value }))
                                 }
-                                placeholder="Edit medicine brand or salt name..."
+                                placeholder={t("ocrPage.editablePlaceholder")}
                                 autoCorrect="off"
                                 spellCheck={false}
                               />
@@ -463,7 +463,7 @@ export function PrescriptionUploadPage() {
                                 className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
                               >
                                 <Search className="h-4 w-4" aria-hidden="true" />
-                                <span>Search Catalog</span>
+                                <span>{t("ocrPage.searchCatalog")}</span>
                               </Link>
                             </div>
                           </div>
@@ -477,44 +477,49 @@ export function PrescriptionUploadPage() {
                           {cand.matched_medicines.length > 0 && (
                             <div className="space-y-2 border-t border-slate-100 pt-3">
                               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                                Matching PostgreSQL Catalog Records
+                                {t("ocrPage.matchingRecordsHeading")}
                               </p>
                               <ul className="space-y-2">
-                                {cand.matched_medicines.map((med) => (
-                                  <li
-                                    key={med.id}
-                                    className="flex flex-col justify-between gap-3 rounded-lg bg-slate-50 p-3 sm:flex-row sm:items-center"
-                                  >
-                                    <div className="space-y-1">
-                                      <div className="flex flex-wrap items-center gap-2">
-                                        <span className="text-sm font-semibold text-slate-900">
-                                          {med.brand_name}
-                                        </span>
-                                        <CategoryBadge category={med.category} />
+                                {cand.matched_medicines.map((med) => {
+                                  const rawComp = formatCompositionLine(med.ingredients, med.composition_summary);
+                                  const composition =
+                                    rawComp === "Composition unavailable" ? t("common.compositionUnavailable") : rawComp;
+                                  return (
+                                    <li
+                                      key={med.id}
+                                      className="flex flex-col justify-between gap-3 rounded-lg bg-slate-50 p-3 sm:flex-row sm:items-center"
+                                    >
+                                      <div className="space-y-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <span className="text-sm font-semibold text-slate-900">
+                                            {med.brand_name}
+                                          </span>
+                                          <CategoryBadge category={med.category} />
+                                        </div>
+                                        <p className="text-xs text-slate-600">
+                                          {med.manufacturer_name || t("common.manufacturerUnavailable")} &middot;{" "}
+                                          {composition} &middot;{" "}
+                                          {med.dosage_form || t("common.formUnavailable")}
+                                        </p>
                                       </div>
-                                      <p className="text-xs text-slate-600">
-                                        {med.manufacturer_name || "Manufacturer unavailable"} &middot;{" "}
-                                        {formatCompositionLine(med.ingredients, med.composition_summary)} &middot;{" "}
-                                        {med.dosage_form || "Form unavailable"}
-                                      </p>
-                                    </div>
-                                    <div className="flex flex-wrap gap-2">
-                                      <Link
-                                        to={`/medicines/${med.id}`}
-                                        className="inline-flex min-h-[36px] items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
-                                      >
-                                        Details
-                                      </Link>
-                                      <Link
-                                        to={`/medicines/${med.id}/compare`}
-                                        className="inline-flex min-h-[36px] items-center gap-1 rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
-                                      >
-                                        <span>Compare</span>
-                                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                                      </Link>
-                                    </div>
-                                  </li>
-                                ))}
+                                      <div className="flex flex-wrap gap-2">
+                                        <Link
+                                          to={`/medicines/${med.id}`}
+                                          className="inline-flex min-h-[36px] items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                                        >
+                                          {t("ocrPage.detailsBtn")}
+                                        </Link>
+                                        <Link
+                                          to={`/medicines/${med.id}/compare`}
+                                          className="inline-flex min-h-[36px] items-center gap-1 rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+                                        >
+                                          <span>{t("ocrPage.compareBtn")}</span>
+                                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                        </Link>
+                                      </div>
+                                    </li>
+                                  );
+                                })}
                               </ul>
                             </div>
                           )}
@@ -530,10 +535,9 @@ export function PrescriptionUploadPage() {
             {unmatchedNames.length > 0 && (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base text-slate-900">Unmatched Extracted Names</CardTitle>
+                  <CardTitle className="text-base text-slate-900">{t("ocrPage.unmatchedTitle")}</CardTitle>
                   <CardDescription>
-                    These lines could not be matched automatically. Edit them above and click &ldquo;Re-match Edited
-                    Names&rdquo; or search manually.
+                    {t("ocrPage.unmatchedDesc")}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -551,7 +555,7 @@ export function PrescriptionUploadPage() {
                           to={`/search?q=${encodeURIComponent(entry.extracted_name)}`}
                           className="text-xs font-semibold text-emerald-800 hover:underline"
                         >
-                          Search &ldquo;{entry.extracted_name}&rdquo; &rarr;
+                          {t("ocrPage.searchUnmatched", { term: entry.extracted_name })}
                         </Link>
                       </li>
                     ))}
@@ -563,10 +567,19 @@ export function PrescriptionUploadPage() {
             {/* Raw OCR Text */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Extracted Raw OCR Text</CardTitle>
+                <CardTitle className="text-base">{t("ocrPage.rawOcrTitle")}</CardTitle>
                 <CardDescription>
-                  {ocrMeta.filename} ({ocrMeta.page_count} page{ocrMeta.page_count > 1 ? "s" : ""},{" "}
-                  {formatFileSize(ocrMeta.file_size_bytes)})
+                  {ocrMeta.page_count > 1
+                    ? t("ocrPage.rawOcrMetaPlural", {
+                        filename: ocrMeta.filename,
+                        pages: ocrMeta.page_count,
+                        size: formatFileSize(ocrMeta.file_size_bytes),
+                      })
+                    : t("ocrPage.rawOcrMetaSingle", {
+                        filename: ocrMeta.filename,
+                        pages: ocrMeta.page_count,
+                        size: formatFileSize(ocrMeta.file_size_bytes),
+                      })}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -575,7 +588,7 @@ export function PrescriptionUploadPage() {
                     {ocrMeta.extracted_text}
                   </pre>
                 ) : (
-                  <p className="text-sm text-slate-600">No text was extracted by Tesseract OCR.</p>
+                  <p className="text-sm text-slate-600">{t("ocrPage.noRawText")}</p>
                 )}
               </CardContent>
             </Card>
