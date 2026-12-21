@@ -20,10 +20,12 @@ from app.schemas.medicine import (
     MedicinePriceResponse,
     MedicineSearchResponse,
     MedicineSourceResponse,
+    MedicineSuggestionsResponse,
     MedicineSummaryResponse,
     PopularCategoryResponse,
 )
 from app.services.medicine_matcher import MedicineEquivalenceMatcher
+from app.services.medicine_suggestions import get_medicine_suggestions, get_spelling_suggestions
 from app.services.price_comparator import compare_prices, fetch_selected_current_prices
 from app.utils.normalization import normalize_ingredient_name, normalize_text
 
@@ -141,6 +143,16 @@ def get_popular_categories(db: Session = Depends(get_read_db)) -> CategoriesResp
     return response
 
 
+@router.get("/suggestions", response_model=MedicineSuggestionsResponse)
+def suggest_medicines(
+    q: str = Query("", max_length=200, description="Partial medicine brand name, active ingredient, or PMBI code"),
+    limit: int = Query(8, ge=1, le=50, description="Maximum number of suggestions to return (capped at 8)"),
+    db: Session = Depends(get_read_db),
+) -> MedicineSuggestionsResponse:
+    """Return up to 8 lightweight autocomplete and spelling suggestions from PostgreSQL."""
+    return get_medicine_suggestions(db, q=q, limit=limit)
+
+
 @router.get("/search", response_model=MedicineSearchResponse)
 def search_medicines(
     q: str = Query("", max_length=200, description="Medicine brand name, active ingredient, or PMBI code"),
@@ -225,12 +237,17 @@ def search_medicines(
             total_stmt = select(func.count(Medicine.id)).where(*filters)
             total = int(db.execute(total_stmt).scalar_one())
 
+    did_you_mean = []
+    if raw_q and total == 0 and len(q_norm) >= 3:
+        did_you_mean = get_spelling_suggestions(db, raw_q, limit=5)
+
     return MedicineSearchResponse(
         query=raw_q,
         total=total,
         page=page,
         limit=limit,
         items=[_serialize_summary(med) for med in medicines],
+        did_you_mean=did_you_mean,
     )
 
 

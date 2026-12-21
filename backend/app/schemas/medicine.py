@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -72,12 +73,37 @@ class MedicineSummaryResponse(BaseModel):
     current_price: MedicinePriceResponse | None = None
 
 
+class SpellingSuggestionItem(BaseModel):
+    text: str
+    label: str
+    kind: Literal["brand", "ingredient"]
+
+
+class MedicineSuggestionItem(BaseModel):
+    id: int
+    name: str
+    composition: str | None = None
+    strength: str | None = None
+    dosage_form: str | None = None
+    category: str
+    is_discontinued: bool = False
+    match_type: Literal["exact", "prefix", "substring", "fuzzy"]
+
+
+class MedicineSuggestionsResponse(BaseModel):
+    query: str
+    limit: int
+    suggestions: list[MedicineSuggestionItem] = []
+    did_you_mean: list[SpellingSuggestionItem] = []
+
+
 class MedicineSearchResponse(BaseModel):
     query: str
     total: int
     page: int
     limit: int
     items: list[MedicineSummaryResponse]
+    did_you_mean: list[SpellingSuggestionItem] = []
 
 
 class PopularCategoryResponse(BaseModel):
