@@ -1,13 +1,14 @@
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
 from app.core.database import engine, get_db
 from app.main import app
-from app.models.medicine import Ingredient, Manufacturer, Medicine, MedicineIngredient
-from app.utils.normalization import compute_import_fingerprint
+from app.models.medicine import Ingredient, Manufacturer, Medicine, MedicineIngredient, MedicinePrice
+from app.utils.normalization import compute_composition_hash, compute_import_fingerprint
 
 
 def test_medicines_api_validation_and_not_found() -> None:
@@ -188,6 +189,186 @@ def test_medicine_alternatives_unavailable_price_in_rolled_back_tx() -> None:
                     assert payload["reference_price"]["price_display"] == "Unavailable"
                     assert payload["comparable_count"] == 0
                     assert len(payload["warnings"]) >= 1
+            finally:
+                app.dependency_overrides.clear()
+        finally:
+            tx.rollback()
+
+
+def test_alternatives_pagination_jan_aushadhi_priority_and_price_selection() -> None:
+    """Verify CTE query count, Jan Aushadhi priority, non-overlapping pagination, and selective current price filtering."""
+    with Session(engine) as session:
+        dolo_id = session.execute(
+            select(Medicine.id).where(Medicine.normalized_brand_name == "dolo 650 tablet").limit(1)
+        ).scalar_one()
+
+    executed_sql: list[str] = []
+
+    def _capture_sql(conn, cursor, statement, parameters, context, executemany):
+        if statement.strip() != "SELECT 1":
+            executed_sql.append(statement)
+
+    event.listen(engine, "before_cursor_execute", _capture_sql)
+    try:
+        with TestClient(app) as client:
+            executed_sql.clear()
+            page1_res = client.get(f"/api/v1/medicines/{dolo_id}/alternatives")
+            assert page1_res.status_code == 200
+            # Consolidated pipeline: 1 ref query + 1 candidate CTE query + 1 batched selected-price query
+            assert len(executed_sql) == 3
+
+            p1 = page1_res.json()
+            assert p1["limit_per_group"] == 10
+            assert p1["offset"] == 0
+            assert p1["has_more_exact"] is True
+            assert len(p1["exact_matches"]) == 10
+            assert len(p1["comparisons"]) == 10
+            assert p1["exact_matches"][0]["category"] == "jan_aushadhi"
+            assert p1["comparisons"][0]["category"] == "jan_aushadhi"
+
+            assert len(p1["therapeutic_alternatives"]) >= 1
+            assert all(alt["professional_review_required"] is True for alt in p1["therapeutic_alternatives"])
+            comp_ids = {c["candidate_id"] for c in p1["comparisons"]}
+            excluded_ids = {e["candidate_id"] for e in p1["excluded_non_exact"]}
+            alt_ids = {alt["candidate_id"] for alt in p1["therapeutic_alternatives"]}
+            assert alt_ids.isdisjoint(comp_ids)
+            assert alt_ids.issubset(excluded_ids)
+
+            p1_exact_ids = [m["candidate_id"] for m in p1["exact_matches"]]
+            assert len(p1_exact_ids) == len(set(p1_exact_ids))
+
+            # Page 2 load-more must not duplicate page 1 exact matches and must skip non-exact groups
+            executed_sql.clear()
+            page2_res = client.get(
+                f"/api/v1/medicines/{dolo_id}/alternatives?limit_per_group=10&offset=10&include_non_exact=false"
+            )
+            assert page2_res.status_code == 200
+            assert len(executed_sql) == 3
+
+            p2 = page2_res.json()
+            assert p2["offset"] == 10
+            assert len(p2["exact_matches"]) == 10
+            assert len(p2["comparisons"]) == 10
+            assert p2["different_formulation_or_strength"] == []
+            assert p2["therapeutic_alternatives"] == []
+            p2_exact_ids = [m["candidate_id"] for m in p2["exact_matches"]]
+            assert len(p2_exact_ids) == len(set(p2_exact_ids))
+            assert set(p1_exact_ids).isdisjoint(set(p2_exact_ids))
+    finally:
+        event.remove(engine, "before_cursor_execute", _capture_sql)
+
+    # Verify selective current-price selection ignores deprecated prices and excludes non-exact medicines
+    with engine.connect() as conn:
+        tx = conn.begin()
+        try:
+            session = Session(bind=conn)
+            mfg = Manufacturer(name="__CtePriceTestPharma__", normalized_name="__ctepricetestpharma__", country="India")
+            ing = Ingredient(ingredient_name="__CteTestPara__", normalized_name="__ctetestpara__")
+            session.add_all([mfg, ing])
+            session.flush()
+
+            exact_hash = compute_composition_hash("Tablet", "Oral", [(ing.id, Decimal("777"), "mg")])
+
+            def _make_med(brand: str, slug: str, category: str, strength_val: Decimal, comp_hash: str | None) -> Medicine:
+                fp = compute_import_fingerprint("generic", None, slug, "__ctepricetestpharma__", "Tablet", "strip of 10", None)
+                m = Medicine(
+                    brand_name=brand,
+                    normalized_brand_name=brand.lower(),
+                    slug=slug,
+                    category=category,
+                    manufacturer_id=mfg.id,
+                    dosage_form="Tablet",
+                    strength=f"{strength_val}mg",
+                    route="Oral",
+                    pack_size=Decimal("10.000"),
+                    pack_unit="tablet",
+                    pack_label="strip of 10 tablets",
+                    composition_hash=comp_hash,
+                    import_fingerprint=fp,
+                    is_discontinued=False,
+                )
+                session.add(m)
+                session.flush()
+                session.add(
+                    MedicineIngredient(
+                        medicine_id=m.id,
+                        ingredient_id=ing.id,
+                        ingredient_strength=strength_val,
+                        strength_unit="mg",
+                        raw_strength_text=f"{strength_val}mg",
+                        display_order=1,
+                    )
+                )
+                return m
+
+            ref_med = _make_med("__CteTest Ref 777 Tablet__", "__ctetest-ref-777__", "branded", Decimal("777"), exact_hash)
+            ja_med = _make_med("__CteTest JanAushadhi 777 Tablet__", "__ctetest-ja-777__", "jan_aushadhi", Decimal("777"), exact_hash)
+            non_exact_hash = compute_composition_hash("Tablet", "Oral", [(ing.id, Decimal("888"), "mg")])
+            diff_med = _make_med("__CteTest Diff 888 Tablet__", "__ctetest-diff-888__", "generic", Decimal("888"), non_exact_hash)
+            session.flush()
+
+            now = datetime.now(timezone.utc)
+            session.add_all([
+                MedicinePrice(
+                    medicine_id=ref_med.id,
+                    mrp=Decimal("100.00"),
+                    selling_price=Decimal("100.00"),
+                    source="Test MRP",
+                    verified=True,
+                    verification_status="verified",
+                    is_current=True,
+                    last_updated=now,
+                ),
+                MedicinePrice(
+                    medicine_id=ja_med.id,
+                    mrp=Decimal("5.00"),
+                    selling_price=Decimal("5.00"),
+                    source="Deprecated Old Source",
+                    verified=True,
+                    verification_status="deprecated",
+                    is_current=False,
+                    last_updated=now,
+                ),
+                MedicinePrice(
+                    medicine_id=ja_med.id,
+                    mrp=Decimal("20.00"),
+                    selling_price=Decimal("20.00"),
+                    source="PMBI Test Current",
+                    verified=True,
+                    verification_status="verified",
+                    is_current=True,
+                    last_updated=now,
+                ),
+                MedicinePrice(
+                    medicine_id=diff_med.id,
+                    mrp=Decimal("9.00"),
+                    selling_price=Decimal("9.00"),
+                    source="Should Not Compare",
+                    verified=True,
+                    verification_status="verified",
+                    is_current=True,
+                    last_updated=now,
+                ),
+            ])
+            session.flush()
+
+            def _override_get_db():
+                yield session
+
+            app.dependency_overrides[get_db] = _override_get_db
+            try:
+                with TestClient(app) as client:
+                    res = client.get(f"/api/v1/medicines/{ref_med.id}/alternatives?limit_per_group=5")
+                    assert res.status_code == 200
+                    body = res.json()
+                    assert body["comparable_count"] == 1
+                    assert len(body["comparisons"]) == 1
+                    comp = body["comparisons"][0]
+                    assert comp["candidate_id"] == ja_med.id
+                    assert comp["source"] == "PMBI Test Current"
+                    assert Decimal(str(comp["effective_price"])) == Decimal("20.00")
+                    assert all(c["candidate_id"] != diff_med.id for c in body["comparisons"])
+                    assert any(m["candidate_id"] == diff_med.id for m in body["different_formulation_or_strength"])
             finally:
                 app.dependency_overrides.clear()
         finally:

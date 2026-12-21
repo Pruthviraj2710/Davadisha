@@ -5,7 +5,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.database import get_db
+from app.core.database import get_db, get_read_db
 from app.schemas.savings import (
     RecordComparisonRequest,
     SavedComparisonRecordResponse,
@@ -29,7 +29,7 @@ def fetch_savings_dashboard(
     medicine: str | None = Query(None, max_length=200, description="Filter by original or alternative medicine name/ID"),
     verified_alternative_only: bool = Query(False, description="Restrict to verified alternative prices only"),
     limit: int = Query(50, ge=1, le=200),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_read_db),
 ) -> SavingsDashboardResponse:
     """Return aggregated savings metrics, monthly chart series, and persisted comparison history."""
     try:

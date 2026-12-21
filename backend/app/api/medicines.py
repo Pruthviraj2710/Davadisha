@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+from threading import Lock
+import time
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from sqlalchemy import case, func, or_, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, defer, joinedload
 
-from app.core.database import get_db
+from app.core.database import engine, get_read_db
 from app.models.medicine import Ingredient, Medicine, MedicineIngredient, MedicinePrice
 from app.schemas.medicine import (
     CategoriesResponse,
@@ -22,10 +24,15 @@ from app.schemas.medicine import (
     PopularCategoryResponse,
 )
 from app.services.medicine_matcher import MedicineEquivalenceMatcher
-from app.services.price_comparator import compare_prices
+from app.services.price_comparator import compare_prices, fetch_selected_current_prices
 from app.utils.normalization import normalize_ingredient_name, normalize_text
 
 router = APIRouter(prefix="/medicines", tags=["medicines"])
+
+_CATEGORIES_CACHE_TTL_SECONDS = 120.0
+_categories_cache_lock = Lock()
+_categories_cache_value: CategoriesResponse | None = None
+_categories_cache_expires_at: float = 0.0
 
 POPULAR_CATEGORY_DEFINITIONS: list[tuple[str, str, str, str]] = [
     ("paracetamol", "Pain & Fever (Paracetamol)", "paracetamol", "Analgesics and antipyretics across strengths and forms."),
@@ -97,8 +104,16 @@ def _serialize_summary(med: Medicine) -> MedicineSummaryResponse:
 
 
 @router.get("/categories", response_model=CategoriesResponse)
-def get_popular_categories(db: Session = Depends(get_db)) -> CategoriesResponse:
+def get_popular_categories(db: Session = Depends(get_read_db)) -> CategoriesResponse:
     """Return real database-backed popular ingredient categories with exact record counts."""
+    global _categories_cache_expires_at, _categories_cache_value
+    use_cache = db.get_bind() is engine
+    now = time.monotonic()
+    if use_cache:
+        with _categories_cache_lock:
+            if _categories_cache_value is not None and now < _categories_cache_expires_at:
+                return _categories_cache_value
+
     target_names = [item[0] for item in POPULAR_CATEGORY_DEFINITIONS]
     rows = db.execute(
         select(Ingredient.normalized_name, func.count(MedicineIngredient.medicine_id))
@@ -118,7 +133,12 @@ def get_popular_categories(db: Session = Depends(get_db)) -> CategoriesResponse:
         )
         for slug, label, query, description in POPULAR_CATEGORY_DEFINITIONS
     ]
-    return CategoriesResponse(categories=categories)
+    response = CategoriesResponse(categories=categories)
+    if use_cache:
+        with _categories_cache_lock:
+            _categories_cache_value = response
+            _categories_cache_expires_at = time.monotonic() + _CATEGORIES_CACHE_TTL_SECONDS
+    return response
 
 
 @router.get("/search", response_model=MedicineSearchResponse)
@@ -128,7 +148,7 @@ def search_medicines(
     dosage_form: str | None = Query(None, max_length=100),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_read_db),
 ) -> MedicineSearchResponse:
     """Search PostgreSQL medicine records by brand name, Jan Aushadhi code, or active ingredient."""
     raw_q = q.strip()
@@ -161,9 +181,6 @@ def search_medicines(
     if clean_dosage:
         filters.append(func.lower(Medicine.dosage_form) == clean_dosage.lower())
 
-    total_stmt = select(func.count(Medicine.id)).where(*filters)
-    total = int(db.execute(total_stmt).scalar_one())
-
     if q_norm:
         relevance_rank = case(
             (Medicine.normalized_brand_name == q_norm, 0),
@@ -176,19 +193,37 @@ def search_medicines(
         relevance_rank = case((Medicine.is_discontinued.is_(False), 0), else_=1)
 
     offset = (page - 1) * limit
-    items_stmt = (
-        select(Medicine)
-        .options(
-            selectinload(Medicine.manufacturer),
-            selectinload(Medicine.ingredients).selectinload(MedicineIngredient.ingredient),
-            selectinload(Medicine.prices),
-        )
+    id_page_stmt = (
+        select(Medicine.id, func.count(Medicine.id).over().label("_total_count"))
         .where(*filters)
         .order_by(relevance_rank, Medicine.is_discontinued.asc(), Medicine.brand_name.asc(), Medicine.id.asc())
         .offset(offset)
         .limit(limit)
     )
-    medicines = list(db.execute(items_stmt).scalars().all())
+    id_rows = db.execute(id_page_stmt).all()
+
+    if id_rows:
+        total = int(id_rows[0]._total_count)
+        paged_ids = [int(row.id) for row in id_rows]
+        items_stmt = (
+            select(Medicine)
+            .options(
+                defer(Medicine.search_vector),
+                joinedload(Medicine.manufacturer),
+                joinedload(Medicine.ingredients).joinedload(MedicineIngredient.ingredient),
+                joinedload(Medicine.prices),
+            )
+            .where(Medicine.id.in_(paged_ids))
+        )
+        meds_by_id = {med.id: med for med in db.execute(items_stmt).unique().scalars().all()}
+        medicines = [meds_by_id[mid] for mid in paged_ids if mid in meds_by_id]
+    else:
+        medicines = []
+        if page == 1:
+            total = 0
+        else:
+            total_stmt = select(func.count(Medicine.id)).where(*filters)
+            total = int(db.execute(total_stmt).scalar_one())
 
     return MedicineSearchResponse(
         query=raw_q,
@@ -202,20 +237,21 @@ def search_medicines(
 @router.get("/{medicine_id}", response_model=MedicineDetailResponse)
 def get_medicine_detail(
     medicine_id: int = Path(..., ge=1),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_read_db),
 ) -> MedicineDetailResponse:
     """Retrieve full medicine details including composition, manufacturer, verified prices, and sources."""
     stmt = (
         select(Medicine)
         .options(
-            selectinload(Medicine.manufacturer),
-            selectinload(Medicine.ingredients).selectinload(MedicineIngredient.ingredient),
-            selectinload(Medicine.prices),
-            selectinload(Medicine.sources),
+            defer(Medicine.search_vector),
+            joinedload(Medicine.manufacturer),
+            joinedload(Medicine.ingredients).joinedload(MedicineIngredient.ingredient),
+            joinedload(Medicine.prices),
+            joinedload(Medicine.sources),
         )
         .where(Medicine.id == medicine_id)
     )
-    med = db.execute(stmt).scalar_one_or_none()
+    med = db.execute(stmt).unique().scalar_one_or_none()
     if med is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -248,20 +284,18 @@ def get_medicine_detail(
 def get_medicine_alternatives(
     medicine_id: int = Path(..., ge=1),
     include_discontinued: bool = Query(False),
-    limit_per_group: int = Query(50, ge=1, le=100),
-    db: Session = Depends(get_db),
+    limit_per_group: int = Query(10, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=500),
+    include_non_exact: bool = Query(True),
+    db: Session = Depends(get_read_db),
 ) -> MedicineAlternativesResponse:
-    """Return classified equivalents and unit-price comparisons from PostgreSQL."""
+    """Return relevance-filtered equivalents and unit-price comparisons from PostgreSQL."""
     ref_stmt = (
         select(Medicine)
-        .options(
-            selectinload(Medicine.manufacturer),
-            selectinload(Medicine.ingredients).selectinload(MedicineIngredient.ingredient),
-            selectinload(Medicine.prices),
-        )
+        .options(*MedicineEquivalenceMatcher._medicine_load_options(include_prices=True))
         .where(Medicine.id == medicine_id)
     )
-    reference = db.execute(ref_stmt).scalar_one_or_none()
+    reference = db.execute(ref_stmt).unique().scalar_one_or_none()
     if reference is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -273,21 +307,14 @@ def get_medicine_alternatives(
         reference,
         include_discontinued=include_discontinued,
         limit_per_group=limit_per_group,
+        offset=offset,
+        include_non_exact=include_non_exact,
+        include_prices=False,
     )
 
     exact_match_map = {m.candidate_id: m for m in match_result.exact_matches}
-    candidate_models: dict[int, Medicine] = {}
-    if exact_match_map:
-        cand_stmt = (
-            select(Medicine)
-            .options(
-                selectinload(Medicine.manufacturer),
-                selectinload(Medicine.ingredients).selectinload(MedicineIngredient.ingredient),
-                selectinload(Medicine.prices),
-            )
-            .where(Medicine.id.in_(list(exact_match_map.keys())))
-        )
-        candidate_models = {m.id: m for m in db.execute(cand_stmt).scalars().all()}
+    candidate_models = match_result.candidate_models
+    fetch_selected_current_prices(db, candidate_models)
 
     pairs = [
         (candidate_models[cid], exact_match_map[cid])
@@ -329,6 +356,11 @@ def get_medicine_alternatives(
         comparable_count=price_result.comparable_count,
         unavailable_count=price_result.unavailable_count,
         has_complete_composition=match_result.has_complete_composition,
+        limit_per_group=limit_per_group,
+        offset=offset,
+        has_more_exact=match_result.has_more_exact,
+        has_more_different_formulation=match_result.has_more_different_formulation,
+        has_more_therapeutic_alternatives=match_result.has_more_therapeutic_alternatives,
         warnings=combined_warnings,
         exact_matches=match_result.exact_matches,
         different_formulation_or_strength=match_result.different_formulation_or_strength,

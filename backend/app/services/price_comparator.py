@@ -6,7 +6,8 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Iterable
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, defer, joinedload
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.models.medicine import Medicine, MedicineIngredient, MedicinePrice
 from app.services.medicine_matcher import (
@@ -425,6 +426,36 @@ def compare_prices(
     )
 
 
+def fetch_selected_current_prices(
+    db: Session,
+    medicine_models: dict[int, Medicine],
+) -> None:
+    """Fetch active/current MedicinePrice rows ONLY for selected candidate medicines in one batched query."""
+    if not medicine_models:
+        return
+
+    med_ids = list(medicine_models.keys())
+    stmt = (
+        select(MedicinePrice)
+        .where(
+            MedicinePrice.medicine_id.in_(med_ids),
+            MedicinePrice.verification_status != "deprecated",
+        )
+        .order_by(
+            MedicinePrice.medicine_id.asc(),
+            MedicinePrice.is_current.desc(),
+            MedicinePrice.verified.desc(),
+            MedicinePrice.last_updated.desc(),
+        )
+    )
+    grouped: dict[int, list[MedicinePrice]] = {mid: [] for mid in med_ids}
+    for price_row in db.execute(stmt).scalars().all():
+        grouped[price_row.medicine_id].append(price_row)
+
+    for mid, med in medicine_models.items():
+        set_committed_value(med, "prices", grouped.get(mid, []))
+
+
 class PriceComparator:
     """Queries PostgreSQL exact-composition equivalents and performs unit-price comparisons."""
 
@@ -436,37 +467,24 @@ class PriceComparator:
         stmt = (
             select(Medicine)
             .options(
-                selectinload(Medicine.manufacturer),
-                selectinload(Medicine.ingredients).selectinload(MedicineIngredient.ingredient),
-                selectinload(Medicine.prices),
+                defer(Medicine.search_vector),
+                joinedload(Medicine.manufacturer),
+                joinedload(Medicine.ingredients).joinedload(MedicineIngredient.ingredient),
+                joinedload(Medicine.prices),
             )
             .where(Medicine.id == medicine_id)
         )
-        med = self.db.execute(stmt).scalar_one_or_none()
+        med = self.db.execute(stmt).unique().scalar_one_or_none()
         if med is None:
             raise ValueError(f"Medicine with id={medicine_id} was not found.")
         return med
-
-    def _load_candidates_with_prices(self, candidate_ids: list[int]) -> dict[int, Medicine]:
-        if not candidate_ids:
-            return {}
-        stmt = (
-            select(Medicine)
-            .options(
-                selectinload(Medicine.manufacturer),
-                selectinload(Medicine.ingredients).selectinload(MedicineIngredient.ingredient),
-                selectinload(Medicine.prices),
-            )
-            .where(Medicine.id.in_(candidate_ids))
-        )
-        return {med.id: med for med in self.db.execute(stmt).scalars().all()}
 
     def compare_for_medicine_id(
         self,
         medicine_id: int,
         *,
         include_discontinued: bool = False,
-        limit_exact_matches: int = 100,
+        limit_exact_matches: int = 10,
     ) -> PriceComparisonResult:
         """Load reference and exact-composition equivalents from PostgreSQL and compare unit prices."""
         reference = self._load_medicine_with_prices(medicine_id)
@@ -474,10 +492,12 @@ class PriceComparator:
             reference,
             include_discontinued=include_discontinued,
             limit_per_group=limit_exact_matches,
+            include_prices=False,
         )
 
         exact_match_map = {m.candidate_id: m for m in match_result.exact_matches}
-        candidate_models = self._load_candidates_with_prices(list(exact_match_map.keys()))
+        candidate_models = match_result.candidate_models
+        fetch_selected_current_prices(self.db, candidate_models)
 
         pairs: list[tuple[Medicine, EquivalenceMatch]] = [
             (candidate_models[cid], exact_match_map[cid])

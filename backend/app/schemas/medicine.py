@@ -222,6 +222,11 @@ class MedicineAlternativesResponse(BaseModel):
     comparable_count: int
     unavailable_count: int
     has_complete_composition: bool
+    limit_per_group: int = 10
+    offset: int = 0
+    has_more_exact: bool = False
+    has_more_different_formulation: bool = False
+    has_more_therapeutic_alternatives: bool = False
     warnings: list[str] = []
     exact_matches: list[EquivalenceMatchResponse] = []
     different_formulation_or_strength: list[EquivalenceMatchResponse] = []

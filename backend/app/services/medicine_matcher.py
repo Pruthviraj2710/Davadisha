@@ -6,8 +6,8 @@ from enum import Enum
 import re
 from typing import Iterable
 
-from sqlalchemy import case, func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import case, func, literal, or_, select, union_all
+from sqlalchemy.orm import Session, defer, joinedload, noload
 
 from app.models.medicine import Ingredient, Medicine, MedicineIngredient
 from app.utils.normalization import (
@@ -191,6 +191,10 @@ class EquivalenceSearchResult:
     different_formulation_or_strength: list[EquivalenceMatch] = field(default_factory=list)
     therapeutic_alternatives: list[EquivalenceMatch] = field(default_factory=list)
     matches: list[EquivalenceMatch] = field(default_factory=list)
+    has_more_exact: bool = False
+    has_more_different_formulation: bool = False
+    has_more_therapeutic_alternatives: bool = False
+    candidate_models: dict[int, Medicine] = field(default_factory=dict, repr=False)
 
 
 def _format_decimal(value: Decimal) -> str:
@@ -637,16 +641,29 @@ class MedicineEquivalenceMatcher:
     def __init__(self, db: Session):
         self.db = db
 
+    @staticmethod
+    def _medicine_load_options(*, include_prices: bool = False) -> list:
+        options = [
+            defer(Medicine.search_vector),
+            defer(Medicine.import_fingerprint),
+            joinedload(Medicine.manufacturer),
+            joinedload(Medicine.ingredients)
+            .joinedload(MedicineIngredient.ingredient)
+            .defer(Ingredient.description),
+        ]
+        if include_prices:
+            options.append(joinedload(Medicine.prices))
+        else:
+            options.append(noload(Medicine.prices))
+        return options
+
     def _load_medicine(self, medicine_id: int) -> Medicine:
         stmt = (
             select(Medicine)
-            .options(
-                selectinload(Medicine.manufacturer),
-                selectinload(Medicine.ingredients).selectinload(MedicineIngredient.ingredient),
-            )
+            .options(*self._medicine_load_options(include_prices=False))
             .where(Medicine.id == medicine_id)
         )
-        med = self.db.execute(stmt).scalar_one_or_none()
+        med = self.db.execute(stmt).unique().scalar_one_or_none()
         if med is None:
             raise ValueError(f"Medicine with id={medicine_id} was not found.")
         return med
@@ -669,42 +686,79 @@ class MedicineEquivalenceMatcher:
                 mapping[canonical].append(ing_id)
         return mapping
 
-    def _fetch_same_ingredient_candidate_ids(
-        self,
-        reference: Medicine,
-        ing_groups: list[list[int]],
-        include_discontinued: bool,
-        limit: int,
-    ) -> list[int]:
-        collected: list[int] = []
-        seen: set[int] = set()
-
-        # 1. Indexed lookup by composition_hash first so exact matches are never truncated by brand name ordering
-        category_rank = case(
-            (Medicine.category == "jan_aushadhi", 0),
-            (Medicine.category == "generic", 1),
-            else_=2,
-        )
-        if reference.composition_hash:
-            hash_stmt = select(Medicine.id).where(
-                Medicine.composition_hash == reference.composition_hash,
-                Medicine.id != reference.id,
+    @staticmethod
+    def _build_exact_attribute_filters(reference: Medicine, ref_form: FormulationProfile) -> list:
+        """Build database-level filters for dosage form, route, release profile, and strength."""
+        filters: list = []
+        if ref_form.base_dosage_form:
+            filters.append(
+                or_(
+                    func.lower(func.coalesce(Medicine.dosage_form, "")).contains(ref_form.base_dosage_form),
+                    Medicine.dosage_form.is_(None),
+                )
             )
-            if not include_discontinued:
-                hash_stmt = hash_stmt.where(Medicine.is_discontinued.is_(False))
-            hash_stmt = hash_stmt.order_by(category_rank, Medicine.brand_name.asc(), Medicine.id.asc()).limit(limit)
-            for mid in self.db.execute(hash_stmt).scalars().all():
-                if mid not in seen:
-                    seen.add(mid)
-                    collected.append(mid)
+        if ref_form.route:
+            filters.append(
+                or_(
+                    func.lower(Medicine.route) == ref_form.route,
+                    Medicine.route.is_(None),
+                )
+            )
+        if reference.strength:
+            compact_strength = re.sub(r"\s+", "", reference.strength.lower())
+            if compact_strength:
+                filters.append(
+                    or_(
+                        func.replace(func.lower(func.coalesce(Medicine.strength, "")), " ", "") == compact_strength,
+                        Medicine.strength.is_(None),
+                    )
+                )
+        release = ref_form.release_characteristic
+        if release == "sustained_release":
+            filters.append(
+                or_(
+                    func.lower(func.coalesce(Medicine.dosage_form, "")).contains("sustained"),
+                    func.lower(func.coalesce(Medicine.dosage_form, "")).contains("sr"),
+                    Medicine.brand_name.ilike("% sr%"),
+                )
+            )
+        elif release == "extended_release":
+            filters.append(
+                or_(
+                    func.lower(func.coalesce(Medicine.dosage_form, "")).contains("extended"),
+                    func.lower(func.coalesce(Medicine.dosage_form, "")).contains("er"),
+                    Medicine.brand_name.ilike("% er%"),
+                    Medicine.brand_name.ilike("% xr%"),
+                )
+            )
+        elif release == "controlled_release":
+            filters.append(
+                or_(
+                    func.lower(func.coalesce(Medicine.dosage_form, "")).contains("controlled"),
+                    func.lower(func.coalesce(Medicine.dosage_form, "")).contains("cr"),
+                    Medicine.brand_name.ilike("% cr%"),
+                )
+            )
+        elif release == "immediate":
+            lower_df = func.lower(func.coalesce(Medicine.dosage_form, ""))
+            filters.extend(
+                [
+                    ~lower_df.contains("sustained"),
+                    ~lower_df.contains("extended"),
+                    ~lower_df.contains("controlled"),
+                    ~lower_df.contains("prolonged"),
+                    ~lower_df.contains("modified release"),
+                ]
+            )
+        return filters
 
-        if not ing_groups or any(not g for g in ing_groups):
-            return collected
-
-        all_valid_ids = [ing_id for group in ing_groups for ing_id in group]
-        expected_count = len(ing_groups)
-
-        # 2. Same active ingredient set via indexed medicine_ingredients lookup (no full-table GROUP BY)
+    def _build_same_ingredient_base_stmt(
+        self,
+        reference_id: int,
+        ing_groups: list[list[int]],
+        all_valid_ids: list[int],
+        include_discontinued: bool,
+    ):
         has_extra_ingredient = (
             select(MedicineIngredient.id)
             .where(
@@ -713,119 +767,208 @@ class MedicineEquivalenceMatcher:
             )
             .exists()
         )
-
-        if expected_count == 1:
-            has_target_ingredient = (
-                select(MedicineIngredient.id)
-                .where(
-                    MedicineIngredient.medicine_id == Medicine.id,
-                    MedicineIngredient.ingredient_id.in_(all_valid_ids),
-                )
-                .exists()
+        ing_predicates = [
+            select(MedicineIngredient.id)
+            .where(
+                MedicineIngredient.medicine_id == Medicine.id,
+                MedicineIngredient.ingredient_id.in_(group),
             )
-            stmt = select(Medicine.id).where(
-                has_target_ingredient,
-                Medicine.id != reference.id,
-                ~has_extra_ingredient,
-            )
-        else:
-            matching_ing_counts = (
-                select(MedicineIngredient.medicine_id)
-                .where(MedicineIngredient.ingredient_id.in_(all_valid_ids))
-                .group_by(MedicineIngredient.medicine_id)
-                .having(func.count(MedicineIngredient.ingredient_id) == expected_count)
-                .subquery()
-            )
-            stmt = (
-                select(Medicine.id)
-                .join(matching_ing_counts, matching_ing_counts.c.medicine_id == Medicine.id)
-                .where(Medicine.id != reference.id, ~has_extra_ingredient)
-            )
-        if seen:
-            stmt = stmt.where(~Medicine.id.in_(seen))
+            .exists()
+            for group in ing_groups
+        ]
+        stmt = select(Medicine.id.label("med_id")).where(
+            *ing_predicates,
+            Medicine.id != reference_id,
+            ~has_extra_ingredient,
+        )
         if not include_discontinued:
             stmt = stmt.where(Medicine.is_discontinued.is_(False))
+        return stmt
 
-        # Order deterministically by availability, source category, and name (never by price)
-        stmt = stmt.order_by(category_rank, Medicine.brand_name.asc(), Medicine.id.asc()).limit(limit)
-        for mid in self.db.execute(stmt).scalars().all():
-            if mid not in seen:
-                seen.add(mid)
-                collected.append(mid)
-
-        return collected
-
-    def _fetch_alternative_candidate_ids(
-        self,
-        reference_id: int,
-        ref_specs: dict[str, NormalizedIngredientSpec],
-        exclude_ids: set[int],
-        include_discontinued: bool,
-        limit: int,
-    ) -> list[int]:
+    def _build_alternative_filter(self, ref_specs: dict[str, NormalizedIngredientSpec]):
         ref_ing_ids = [s.ingredient_id for s in ref_specs.values() if s.ingredient_id is not None]
         ref_classes = {s.therapeutic_class for s in ref_specs.values() if s.therapeutic_class}
 
-        alt_ing_ids: set[int] = set(ref_ing_ids)
         if ref_classes:
             fallback_names = [
                 ing_name
                 for ing_name, cls in FALLBACK_THERAPEUTIC_CLASS_MAP.items()
                 if cls in ref_classes
             ]
-            class_rows = self.db.execute(
-                select(Ingredient.id).where(
-                    (Ingredient.therapeutic_class.in_(ref_classes))
-                    | (Ingredient.normalized_name.in_(fallback_names))
+            ing_condition = Ingredient.therapeutic_class.in_(ref_classes)
+            if fallback_names:
+                ing_condition = ing_condition | Ingredient.normalized_name.in_(fallback_names)
+            if ref_ing_ids:
+                ing_condition = ing_condition | Ingredient.id.in_(ref_ing_ids)
+            return MedicineIngredient.ingredient_id.in_(select(Ingredient.id).where(ing_condition))
+        if ref_ing_ids:
+            return MedicineIngredient.ingredient_id.in_(ref_ing_ids)
+        return None
+
+    def _fetch_and_load_candidates_cte(
+        self,
+        *,
+        reference: Medicine,
+        ref_form: FormulationProfile,
+        ing_groups: list[list[int]],
+        ref_specs: dict[str, NormalizedIngredientSpec],
+        include_discontinued: bool,
+        exact_limit: int,
+        different_limit: int,
+        alternative_limit: int,
+        include_prices: bool = False,
+    ) -> tuple[list[Medicine], bool]:
+        """Select exact, formulation-variant, and therapeutic-alternative candidates and hydrate in one SQL CTE query."""
+        category_rank = case(
+            (Medicine.category == "jan_aushadhi", 0),
+            (Medicine.category == "generic", 1),
+            else_=2,
+        )
+        has_valid_ing_groups = bool(ing_groups) and all(bool(g) for g in ing_groups)
+        all_valid_ids = [ing_id for group in ing_groups for ing_id in group] if has_valid_ing_groups else []
+
+        exact_branches = []
+        hash_cte = None
+        if reference.composition_hash and exact_limit > 0:
+            hash_stmt = select(Medicine.id.label("med_id")).where(
+                Medicine.composition_hash == reference.composition_hash,
+                Medicine.id != reference.id,
+            )
+            if not include_discontinued:
+                hash_stmt = hash_stmt.where(Medicine.is_discontinued.is_(False))
+            hash_stmt = hash_stmt.order_by(category_rank, Medicine.brand_name.asc(), Medicine.id.asc()).limit(
+                exact_limit
+            )
+            hash_cte = hash_stmt.cte("hash_exact_ids")
+            exact_branches.append(select(hash_cte.c.med_id, literal("exact").label("source_group")))
+
+        if has_valid_ing_groups and exact_limit > 0:
+            fb_stmt = self._build_same_ingredient_base_stmt(
+                reference_id=reference.id,
+                ing_groups=ing_groups,
+                all_valid_ids=all_valid_ids,
+                include_discontinued=include_discontinued,
+            )
+            for attr_filter in self._build_exact_attribute_filters(reference, ref_form):
+                fb_stmt = fb_stmt.where(attr_filter)
+            if hash_cte is not None:
+                hash_count = select(func.count()).select_from(hash_cte).scalar_subquery()
+                fb_stmt = fb_stmt.where(
+                    hash_count < exact_limit,
+                    ~Medicine.id.in_(select(hash_cte.c.med_id)),
                 )
-            ).scalars().all()
-            alt_ing_ids.update(class_rows)
+            fb_stmt = fb_stmt.order_by(category_rank, Medicine.brand_name.asc(), Medicine.id.asc()).limit(exact_limit)
+            fb_cte = fb_stmt.cte("fallback_exact_ids")
+            exact_branches.append(select(fb_cte.c.med_id, literal("exact").label("source_group")))
 
-        if not alt_ing_ids:
-            return []
+        exact_union_cte = None
+        if len(exact_branches) == 1:
+            exact_union_cte = exact_branches[0].cte("exact_union_ids")
+        elif len(exact_branches) > 1:
+            exact_union_cte = union_all(*exact_branches).cte("exact_union_ids")
 
-        has_alt_ingredient = (
-            select(MedicineIngredient.id)
-            .where(
-                MedicineIngredient.medicine_id == Medicine.id,
-                MedicineIngredient.ingredient_id.in_(alt_ing_ids),
+        diff_cte = None
+        if has_valid_ing_groups and different_limit > 0:
+            diff_stmt = self._build_same_ingredient_base_stmt(
+                reference_id=reference.id,
+                ing_groups=ing_groups,
+                all_valid_ids=all_valid_ids,
+                include_discontinued=include_discontinued,
             )
-            .exists()
-        )
-        stmt = (
-            select(Medicine.id)
-            .where(
-                has_alt_ingredient,
-                Medicine.id != reference_id,
+            if exact_union_cte is not None:
+                diff_stmt = diff_stmt.where(~Medicine.id.in_(select(exact_union_cte.c.med_id)))
+            diff_stmt = (
+                diff_stmt.with_only_columns(
+                    Medicine.id.label("med_id"),
+                    literal("diff").label("source_group"),
+                )
+                .order_by(Medicine.id.asc())
+                .limit(different_limit)
             )
-        )
-        if exclude_ids:
-            stmt = stmt.where(~Medicine.id.in_(exclude_ids))
-        if not include_discontinued:
-            stmt = stmt.where(Medicine.is_discontinued.is_(False))
+            diff_cte = diff_stmt.cte("diff_ids")
 
-        stmt = stmt.order_by(Medicine.brand_name.asc(), Medicine.id.asc()).limit(limit)
-        return list(self.db.execute(stmt).scalars().all())
+        same_id_selects = []
+        if exact_union_cte is not None:
+            same_id_selects.append(select(exact_union_cte.c.med_id))
+        if diff_cte is not None:
+            same_id_selects.append(select(diff_cte.c.med_id))
 
-    def _load_candidates_by_ids(self, candidate_ids: list[int]) -> list[Medicine]:
-        if not candidate_ids:
-            return []
-        stmt = (
-            select(Medicine)
-            .options(
-                selectinload(Medicine.manufacturer),
-                selectinload(Medicine.ingredients).selectinload(MedicineIngredient.ingredient),
-            )
-            .where(Medicine.id.in_(candidate_ids))
+        same_union_cte = None
+        if len(same_id_selects) == 1:
+            same_union_cte = same_id_selects[0].cte("same_ingredient_ids")
+        elif len(same_id_selects) > 1:
+            same_union_cte = union_all(*same_id_selects).cte("same_ingredient_ids")
+
+        alt_cte = None
+        if alternative_limit > 0:
+            alt_ing_filter = self._build_alternative_filter(ref_specs)
+            if alt_ing_filter is not None:
+                has_alt_ingredient = (
+                    select(MedicineIngredient.id)
+                    .where(
+                        MedicineIngredient.medicine_id == Medicine.id,
+                        alt_ing_filter,
+                    )
+                    .exists()
+                )
+                alt_stmt = select(
+                    Medicine.id.label("med_id"),
+                    literal("alt").label("source_group"),
+                ).where(
+                    has_alt_ingredient,
+                    Medicine.id != reference.id,
+                )
+                if same_union_cte is not None:
+                    alt_stmt = alt_stmt.where(~Medicine.id.in_(select(same_union_cte.c.med_id)))
+                if not include_discontinued:
+                    alt_stmt = alt_stmt.where(Medicine.is_discontinued.is_(False))
+                alt_stmt = alt_stmt.order_by(Medicine.brand_name.asc(), Medicine.id.asc()).limit(alternative_limit)
+                alt_cte = alt_stmt.cte("alt_ids")
+
+        candidate_branches = []
+        if exact_union_cte is not None:
+            candidate_branches.append(select(exact_union_cte.c.med_id, exact_union_cte.c.source_group))
+        if diff_cte is not None:
+            candidate_branches.append(select(diff_cte.c.med_id, diff_cte.c.source_group))
+        if alt_cte is not None:
+            candidate_branches.append(select(alt_cte.c.med_id, alt_cte.c.source_group))
+
+        if not candidate_branches:
+            return [], False
+
+        if len(candidate_branches) == 1:
+            cand_cte = candidate_branches[0].cte("candidate_pool_ids")
+        else:
+            cand_cte = union_all(*candidate_branches).cte("candidate_pool_ids")
+
+        outer_stmt = (
+            select(Medicine, cand_cte.c.source_group)
+            .join(cand_cte, cand_cte.c.med_id == Medicine.id)
+            .options(*self._medicine_load_options(include_prices=include_prices))
         )
-        return list(self.db.execute(stmt).scalars().all())
+        rows = self.db.execute(outer_stmt).unique().all()
+
+        candidates: list[Medicine] = []
+        seen_ids: set[int] = set()
+        exact_pool_count = 0
+        for med, source_group in rows:
+            if source_group == "exact":
+                exact_pool_count += 1
+            if med.id not in seen_ids:
+                seen_ids.add(med.id)
+                candidates.append(med)
+
+        return candidates, (exact_limit > 0 and exact_pool_count >= exact_limit)
 
     def find_equivalents_by_medicine_id(
         self,
         medicine_id: int,
         *,
         include_discontinued: bool = False,
-        limit_per_group: int = 50,
+        limit_per_group: int = 10,
+        offset: int = 0,
+        include_non_exact: bool = True,
+        include_prices: bool = False,
     ) -> EquivalenceSearchResult:
         """Find and classify equivalent medicines for a stored PostgreSQL medicine ID."""
         reference = self._load_medicine(medicine_id)
@@ -833,6 +976,9 @@ class MedicineEquivalenceMatcher:
             reference,
             include_discontinued=include_discontinued,
             limit_per_group=limit_per_group,
+            offset=offset,
+            include_non_exact=include_non_exact,
+            include_prices=include_prices,
         )
 
     def find_equivalents_for_medicine(
@@ -840,7 +986,10 @@ class MedicineEquivalenceMatcher:
         reference: Medicine,
         *,
         include_discontinued: bool = False,
-        limit_per_group: int = 50,
+        limit_per_group: int = 10,
+        offset: int = 0,
+        include_non_exact: bool = True,
+        include_prices: bool = False,
     ) -> EquivalenceSearchResult:
         """Find and classify equivalents from PostgreSQL without LLM or price-based ranking."""
         ref_specs, ref_uncertainties = _extract_ingredient_specs(reference)
@@ -878,23 +1027,46 @@ class MedicineEquivalenceMatcher:
                 "exact formulation matches cannot be confirmed."
             )
 
-        ing_id_map = self._resolve_matching_ingredient_ids(ref_specs.keys())
-        same_set_ids = self._fetch_same_ingredient_candidate_ids(
-            reference=reference,
-            ing_groups=list(ing_id_map.values()),
-            include_discontinued=include_discontinued,
-            limit=max(limit_per_group * 4, 200),
-        )
-        exclude_ids = set(same_set_ids)
-        alt_ids = self._fetch_alternative_candidate_ids(
-            reference_id=reference.id,
-            ref_specs=ref_specs,
-            exclude_ids=exclude_ids,
-            include_discontinued=include_discontinued,
-            limit=max(limit_per_group * 2, 100),
-        )
+        exact_fetch_limit = offset + limit_per_group + 5
+        diff_fetch_limit = (limit_per_group + 4) if include_non_exact else 0
+        alt_fetch_limit = (limit_per_group + 2) if include_non_exact else 0
 
-        candidates = self._load_candidates_by_ids(same_set_ids + alt_ids)
+        # Derive ingredient IDs directly from eager-loaded reference ingredients when canonical
+        # (ingredients.normalized_name has a unique constraint), avoiding an extra DB round-trip.
+        all_canonical = bool(reference.ingredients) and all(
+            link.ingredient is not None
+            and link.ingredient.normalized_name
+            and link.ingredient.normalized_name == normalize_ingredient_name(link.ingredient.normalized_name)
+            and spec.ingredient_id is not None
+            for link in reference.ingredients
+            for spec in [ref_specs.get(normalize_ingredient_name(link.ingredient.normalized_name))]
+            if spec is not None
+        )
+        if all_canonical:
+            ing_id_map: dict[str, list[int]] = {}
+            for link in reference.ingredients:
+                if link.ingredient is None:
+                    continue
+                canon = normalize_ingredient_name(link.ingredient.normalized_name)
+                if canon in ref_specs:
+                    ing_id_map.setdefault(canon, [])
+                    if link.ingredient_id not in ing_id_map[canon]:
+                        ing_id_map[canon].append(link.ingredient_id)
+            if set(ing_id_map.keys()) != set(ref_specs.keys()):
+                ing_id_map = self._resolve_matching_ingredient_ids(ref_specs.keys())
+        else:
+            ing_id_map = self._resolve_matching_ingredient_ids(ref_specs.keys())
+        candidates, exact_hit_limit = self._fetch_and_load_candidates_cte(
+            reference=reference,
+            ref_form=ref_form,
+            ing_groups=list(ing_id_map.values()),
+            ref_specs=ref_specs,
+            include_discontinued=include_discontinued,
+            exact_limit=exact_fetch_limit,
+            different_limit=diff_fetch_limit,
+            alternative_limit=alt_fetch_limit,
+            include_prices=include_prices,
+        )
 
         exact_matches: list[EquivalenceMatch] = []
         different_form_or_strength: list[EquivalenceMatch] = []
@@ -924,11 +1096,18 @@ class MedicineEquivalenceMatcher:
         different_form_or_strength.sort(key=_sort_key)
         therapeutic_alternatives.sort(key=_sort_key)
 
-        exact_matches = exact_matches[:limit_per_group]
-        different_form_or_strength = different_form_or_strength[:limit_per_group]
-        therapeutic_alternatives = therapeutic_alternatives[:limit_per_group]
+        has_more_exact = len(exact_matches) > (offset + limit_per_group) or (
+            exact_hit_limit and len(exact_matches) >= limit_per_group
+        )
+        has_more_diff = len(different_form_or_strength) > limit_per_group
+        has_more_alt = len(therapeutic_alternatives) > limit_per_group
+
+        exact_matches = exact_matches[offset : offset + limit_per_group]
+        different_form_or_strength = different_form_or_strength[:limit_per_group] if include_non_exact else []
+        therapeutic_alternatives = therapeutic_alternatives[:limit_per_group] if include_non_exact else []
 
         combined = exact_matches + different_form_or_strength + therapeutic_alternatives
+        selected_ids = {m.candidate_id for m in exact_matches}
 
         return EquivalenceSearchResult(
             reference_medicine_id=reference.id,
@@ -945,4 +1124,8 @@ class MedicineEquivalenceMatcher:
             different_formulation_or_strength=different_form_or_strength,
             therapeutic_alternatives=therapeutic_alternatives,
             matches=combined,
+            has_more_exact=has_more_exact,
+            has_more_different_formulation=has_more_diff,
+            has_more_therapeutic_alternatives=has_more_alt,
+            candidate_models={c.id: c for c in candidates if c.id in selected_ids},
         )

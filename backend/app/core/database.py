@@ -1,5 +1,6 @@
 from collections.abc import Generator
 
+from fastapi import Depends
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -46,6 +47,13 @@ def get_db() -> Generator[Session, None, None]:
         raise
     finally:
         db.close()
+
+
+def get_read_db(db: Session = Depends(get_db)) -> Session:
+    """Use AUTOCOMMIT on fresh read-only PostgreSQL sessions while preserving test transactions."""
+    if not db.in_transaction() and db.get_bind() is engine and engine.dialect.name == "postgresql":
+        db.connection(execution_options={"isolation_level": "AUTOCOMMIT"})
+    return db
 
 
 def check_database_connection(db: Session) -> bool:
