@@ -203,6 +203,11 @@ export interface MedicineComparisonResponse {
   comparable_count: number;
   unavailable_count: number;
   has_complete_composition: boolean;
+  limit_per_group?: number;
+  offset?: number;
+  has_more_exact?: boolean;
+  has_more_different_formulation?: boolean;
+  has_more_therapeutic_alternatives?: boolean;
   warnings: string[];
   exact_matches: EquivalenceMatchItem[];
   different_formulation_or_strength: EquivalenceMatchItem[];

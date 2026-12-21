@@ -20,6 +20,8 @@ export function ComparisonPage() {
 
   const [data, setData] = useState<MedicineComparisonResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [savingCandidateId, setSavingCandidateId] = useState<number | null>(null);
   const [savedRecords, setSavedRecords] = useState<Record<number, SavedComparisonRecord>>({});
@@ -34,15 +36,59 @@ export function ComparisonPage() {
     }
     setLoading(true);
     setError(null);
+    setLoadMoreError(null);
     setSavedRecords({});
     setSaveError(null);
-    fetchMedicineComparison(id, false, signal)
+    fetchMedicineComparison(id, false, signal, {
+      limitPerGroup: 10,
+      offset: 0,
+      includeNonExact: true,
+    })
       .then((res) => setData(res))
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
         setError(err);
       })
       .finally(() => setLoading(false));
+  };
+
+  const handleLoadMoreExact = async () => {
+    if (!id || !data || loadingMore || !data.has_more_exact) return;
+    setLoadingMore(true);
+    setLoadMoreError(null);
+    try {
+      const nextPage = await fetchMedicineComparison(id, false, undefined, {
+        limitPerGroup: 10,
+        offset: data.exact_matches.length,
+        includeNonExact: false,
+      });
+      setData((prev) => {
+        if (!prev) return nextPage;
+        const existingMatchIds = new Set(prev.exact_matches.map((m) => m.candidate_id));
+        const newExact = nextPage.exact_matches.filter((m) => !existingMatchIds.has(m.candidate_id));
+        const existingCompIds = new Set(prev.comparisons.map((c) => c.candidate_id));
+        const newComparisons = nextPage.comparisons.filter((c) => !existingCompIds.has(c.candidate_id));
+        const mergedComparisons = [...prev.comparisons, ...newComparisons];
+        const mergedExact = [...prev.exact_matches, ...newExact];
+        const comparableCount = mergedComparisons.filter((c) => c.comparable).length;
+        const jaCount = mergedComparisons.filter((c) => c.category === "jan_aushadhi").length;
+
+        return {
+          ...prev,
+          exact_matches: mergedExact,
+          comparisons: mergedComparisons,
+          comparable_count: comparableCount,
+          unavailable_count: mergedComparisons.length - comparableCount,
+          jan_aushadhi_count: jaCount,
+          jan_aushadhi_available: prev.jan_aushadhi_available || jaCount > 0,
+          has_more_exact: Boolean(nextPage.has_more_exact),
+        };
+      });
+    } catch (err) {
+      setLoadMoreError(err instanceof Error ? err.message : "Failed to load more equivalent medicines.");
+    } finally {
+      setLoadingMore(false);
+    }
   };
 
   const handleSaveComparison = async (candidateId: number) => {
@@ -481,6 +527,28 @@ export function ComparisonPage() {
                       </Card>
                     ))}
                   </div>
+
+                  {(data.has_more_exact || loadMoreError) && (
+                    <div className="flex flex-col items-center gap-2 pt-2">
+                      {loadMoreError && (
+                        <p className="text-xs font-medium text-red-700" role="alert">
+                          {loadMoreError}
+                        </p>
+                      )}
+                      {data.has_more_exact && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={loadingMore}
+                          onClick={handleLoadMoreExact}
+                        >
+                          {loadingMore
+                            ? "Loading more equivalents..."
+                            : `Load More Exact Equivalents (showing ${data.comparisons.length})`}
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
             </section>

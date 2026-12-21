@@ -45,19 +45,67 @@ export class ApiError extends Error {
   }
 }
 
+function isAbortException(err: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true;
+  if (err && typeof err === "object" && "name" in err) {
+    return (err as { name?: unknown }).name === "AbortError";
+  }
+  return false;
+}
+
+function delayWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException("Aborted", "AbortError"));
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 async function requestJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   const url = `${API_CONFIG.apiRoot}${path.startsWith("/") ? path : `/${path}`}`;
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      signal,
-    });
-  } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") {
-      throw err;
+
+  // Yield one microtask so React StrictMode double-mount cleanup aborts before opening duplicate HTTP/DB requests.
+  await Promise.resolve();
+  if (signal?.aborted) {
+    throw new DOMException("Aborted", "AbortError");
+  }
+
+  let response: Response | null = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      response = await fetch(url, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        signal,
+      });
+      break;
+    } catch (err) {
+      if (isAbortException(err, signal)) {
+        throw err;
+      }
+      if (attempt === 0) {
+        await delayWithSignal(250, signal);
+        continue;
+      }
+      throw new ApiError(
+        `Unable to reach the backend API at ${API_CONFIG.baseUrl}. Verify the FastAPI server is running.`,
+        0,
+        url
+      );
     }
+  }
+
+  if (!response) {
     throw new ApiError(
       `Unable to reach the backend API at ${API_CONFIG.baseUrl}. Verify the FastAPI server is running.`,
       0,
@@ -123,14 +171,32 @@ export function fetchMedicineDetail(
   return requestJson<MedicineDetailResponse>(`/medicines/${encodeURIComponent(medicineId)}`, signal);
 }
 
+export interface MedicineComparisonOptions {
+  limitPerGroup?: number;
+  offset?: number;
+  includeNonExact?: boolean;
+}
+
 export function fetchMedicineComparison(
   medicineId: string,
   includeDiscontinued = false,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options: MedicineComparisonOptions = {}
 ): Promise<MedicineComparisonResponse> {
-  const query = includeDiscontinued ? "?include_discontinued=true" : "";
+  const search = new URLSearchParams();
+  if (includeDiscontinued) {
+    search.set("include_discontinued", "true");
+  }
+  search.set("limit_per_group", String(options.limitPerGroup ?? 10));
+  if ((options.offset ?? 0) > 0) {
+    search.set("offset", String(options.offset));
+  }
+  if (options.includeNonExact === false) {
+    search.set("include_non_exact", "false");
+  }
+  const query = search.toString();
   return requestJson<MedicineComparisonResponse>(
-    `/medicines/${encodeURIComponent(medicineId)}/alternatives${query}`,
+    `/medicines/${encodeURIComponent(medicineId)}/alternatives${query ? `?${query}` : ""}`,
     signal
   );
 }

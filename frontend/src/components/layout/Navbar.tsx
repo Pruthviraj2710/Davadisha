@@ -5,21 +5,61 @@ import { Link, NavLink } from "react-router-dom";
 import { fetchHealth } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
+type ApiConnectionState = "checking" | "connected" | "offline";
+
+const HEALTH_CACHE_TTL_MS = 60_000;
+let cachedHealthState: { status: Exclude<ApiConnectionState, "checking">; expiresAt: number } | null = null;
+let inFlightHealthPromise: Promise<Exclude<ApiConnectionState, "checking">> | null = null;
+
+function readFreshHealthState(): Exclude<ApiConnectionState, "checking"> | null {
+  if (cachedHealthState && Date.now() < cachedHealthState.expiresAt) {
+    return cachedHealthState.status;
+  }
+  return null;
+}
+
+function getSharedHealthState(): Promise<Exclude<ApiConnectionState, "checking">> {
+  const cached = readFreshHealthState();
+  if (cached) {
+    return Promise.resolve(cached);
+  }
+  if (!inFlightHealthPromise) {
+    inFlightHealthPromise = fetchHealth()
+      .then((res): Exclude<ApiConnectionState, "checking"> =>
+        res.status === "ok" && res.database === "connected" ? "connected" : "offline"
+      )
+      .catch((): Exclude<ApiConnectionState, "checking"> => "offline")
+      .then((nextState) => {
+        cachedHealthState = {
+          status: nextState,
+          expiresAt: Date.now() + HEALTH_CACHE_TTL_MS,
+        };
+        inFlightHealthPromise = null;
+        return nextState;
+      });
+  }
+  return inFlightHealthPromise;
+}
+
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [apiState, setApiState] = useState<"checking" | "connected" | "offline">("checking");
+  const [apiState, setApiState] = useState<ApiConnectionState>(() => readFreshHealthState() ?? "checking");
 
   useEffect(() => {
-    const controller = new AbortController();
-    fetchHealth(controller.signal)
-      .then((res) => {
-        setApiState(res.status === "ok" && res.database === "connected" ? "connected" : "offline");
-      })
-      .catch((err) => {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        setApiState("offline");
-      });
-    return () => controller.abort();
+    let active = true;
+    const cached = readFreshHealthState();
+    if (cached) {
+      setApiState(cached);
+      return;
+    }
+    getSharedHealthState().then((nextState) => {
+      if (active) {
+        setApiState(nextState);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
