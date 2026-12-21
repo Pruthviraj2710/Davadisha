@@ -70,7 +70,10 @@ INGREDIENT_SYNONYMS: dict[str, str] = {
     "serratiopeptidase": "serratiopeptidase",
 }
 
-PHARMACOPOEIA_SUFFIX_RE = re.compile(r"\b(i\.?p\.?|b\.?p\.?|u\.?s\.?p\.?|ph\.?\s*eur\.?)\b", re.IGNORECASE)
+PHARMACOPOEIA_SUFFIX_RE = re.compile(
+    r"\b(?:i\.?\s*p\.?|b\.?\s*p\.?|u\.?\s*s\.?\s*p\.?|ph\.?\s*eur\.?)(?=\W|$)",
+    re.IGNORECASE,
+)
 WHITESPACE_RE = re.compile(r"\s+")
 
 CONCENTRATION_RE = re.compile(
@@ -388,4 +391,54 @@ def compute_composition_hash(
     parts.sort()
     eff_route = normalize_text(route or infer_route_from_dosage_form(norm_df) or "unspecified")
     canonical = f"{norm_df.lower()}|{eff_route}|{'+'.join(parts)}"
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+SLUG_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
+
+
+def slugify_medicine_name(brand_name: str | None, suffix: str | None = None) -> str:
+    """Create a URL-safe lowercase slug for a medicine product."""
+    base = SLUG_NON_ALNUM_RE.sub("-", (brand_name or "").lower()).strip("-")
+    if not base:
+        base = "medicine"
+    if suffix:
+        clean_suffix = SLUG_NON_ALNUM_RE.sub("-", suffix.lower()).strip("-")
+        if clean_suffix:
+            return f"{base[:360]}-{clean_suffix[:35]}".strip("-")
+    return base[:400]
+
+
+def format_medicine_strength(raw_strengths: Iterable[str | None]) -> str | None:
+    """Format single or combination ingredient strengths into a display summary."""
+    parts = [WHITESPACE_RE.sub(" ", s.strip()) for s in raw_strengths if s and s.strip()]
+    if not parts:
+        return None
+    joined = " + ".join(parts)
+    return joined[:255]
+
+
+def compute_import_fingerprint(
+    category: str,
+    jan_aushadhi_code: str | None,
+    normalized_brand_name: str,
+    manufacturer_normalized_name: str | None,
+    dosage_form: str | None,
+    pack_label: str | None,
+    composition_hash: str | None,
+) -> str:
+    """Compute a deterministic SHA-256 fingerprint to prevent duplicate imported medicines."""
+    if jan_aushadhi_code:
+        canonical = f"ja|{jan_aushadhi_code.strip().lower()}"
+    else:
+        canonical = "|".join(
+            [
+                normalize_text(category),
+                normalize_text(normalized_brand_name),
+                normalize_text(manufacturer_normalized_name),
+                normalize_text(dosage_form),
+                normalize_text(pack_label),
+                normalize_text(composition_hash),
+            ]
+        )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

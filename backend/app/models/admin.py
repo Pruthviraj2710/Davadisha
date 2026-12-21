@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, func
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -9,29 +9,69 @@ from app.core.database import Base
 
 
 class User(Base):
-    """Admin and editor user accounts for catalog & price verification."""
+    """User accounts for catalog administration, verification, and saved search history."""
 
     __tablename__ = "users"
     __table_args__ = (
-        CheckConstraint("role IN ('admin', 'editor')", name="ck_users_role"),
+        CheckConstraint("role IN ('admin', 'editor', 'user')", name="ck_users_role"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
     email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
-    full_name: Mapped[str] = mapped_column(String(200), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    role: Mapped[str] = mapped_column(String(32), default="editor", server_default="editor", nullable=False)
+    role: Mapped[str] = mapped_column(String(32), default="user", server_default="user", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
 
     audit_logs: Mapped[list["AuditLog"]] = relationship("AuditLog", back_populates="user")
     import_batches: Mapped[list["DataImportBatch"]] = relationship("DataImportBatch", back_populates="importer")
+    search_history: Mapped[list["SearchHistory"]] = relationship(
+        "SearchHistory",
+        back_populates="user",
+        order_by="SearchHistory.created_at.desc()",
+    )
+
+
+class SearchHistory(Base):
+    """Tracks user and public medicine discovery search queries."""
+
+    __tablename__ = "search_history"
+    __table_args__ = (
+        Index("idx_search_history_user_id", "user_id"),
+        Index("idx_search_history_query", "search_query"),
+        Index("idx_search_history_normalized_query", "normalized_query"),
+        Index("idx_search_history_created_at", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    search_query: Mapped[str] = mapped_column(String(500), nullable=False)
+    normalized_query: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    result_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    user: Mapped[User | None] = relationship("User", back_populates="search_history")
 
 
 class AuditLog(Base):
     """Immutable audit log of administrative changes to medicines and prices."""
 
     __tablename__ = "audit_logs"
+    __table_args__ = (
+        Index("idx_audit_logs_user_id", "user_id"),
+        Index("idx_audit_logs_entity", "entity_type", "entity_id"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     user_id: Mapped[int | None] = mapped_column(

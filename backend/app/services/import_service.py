@@ -7,19 +7,23 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Iterable
 
-from sqlalchemy import select, text
+from sqlalchemy import insert, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.models import (
-    ActiveIngredient,
     DataImportBatch,
+    Ingredient,
     Manufacturer,
     Medicine,
     MedicineIngredient,
     MedicinePrice,
+    MedicineSource,
 )
 from app.utils.normalization import (
     compute_composition_hash,
+    compute_import_fingerprint,
+    format_medicine_strength,
     infer_route_from_dosage_form,
     normalize_dosage_form,
     normalize_ingredient_name,
@@ -27,6 +31,7 @@ from app.utils.normalization import (
     parse_composition_segment,
     parse_pack_size_label,
     parse_strength_text,
+    slugify_medicine_name,
 )
 
 GENERIC_MANUFACTURER_HINTS = (
@@ -130,41 +135,50 @@ def _classify_indian_medicine_category(brand_name: str, manufacturer_name: str, 
     return "branded"
 
 
-def refresh_all_search_vectors(db: Session) -> None:
-    """Populate PostgreSQL tsvector column across all medicines using normalized brand, code, and ingredients."""
-    db.execute(
-        text(
-            """
-            UPDATE medicines m
-            SET search_vector =
-                setweight(to_tsvector('english', coalesce(m.brand_name, '')), 'A') ||
-                setweight(to_tsvector('simple', coalesce(m.jan_aushadhi_code, '')), 'A') ||
-                setweight(to_tsvector('english', coalesce(ing.names, '')), 'A') ||
-                setweight(to_tsvector('english', coalesce(m.dosage_form, '')), 'C')
-            FROM (
-                SELECT
-                    mi.medicine_id,
-                    string_agg(ai.name || ' ' || coalesce(mi.raw_strength_text, ''), ' ') AS names
-                FROM medicine_ingredients mi
-                JOIN active_ingredients ai ON ai.id = mi.ingredient_id
-                GROUP BY mi.medicine_id
-            ) ing
-            WHERE m.id = ing.medicine_id
-            """
+def refresh_all_search_vectors(db: Session, chunk_size: int = 25000) -> None:
+    """Populate PostgreSQL tsvector column across all medicines in bounded ID chunks."""
+    min_max = db.execute(text("SELECT coalesce(min(id), 0), coalesce(max(id), 0) FROM medicines")).fetchone()
+    if not min_max or min_max[1] == 0:
+        return
+    min_id, max_id = int(min_max[0]), int(min_max[1])
+    for start_id in range(min_id, max_id + 1, chunk_size):
+        end_id = start_id + chunk_size - 1
+        db.execute(
+            text(
+                """
+                UPDATE medicines m
+                SET search_vector =
+                    setweight(to_tsvector('english', coalesce(m.brand_name, '')), 'A') ||
+                    setweight(to_tsvector('simple', coalesce(m.jan_aushadhi_code, '')), 'A') ||
+                    setweight(to_tsvector('english', coalesce(ing.names, '')), 'A') ||
+                    setweight(to_tsvector('english', coalesce(m.dosage_form, '')), 'C')
+                FROM (
+                    SELECT
+                        mi.medicine_id,
+                        string_agg(i.ingredient_name || ' ' || coalesce(mi.raw_strength_text, ''), ' ') AS names
+                    FROM medicine_ingredients mi
+                    JOIN ingredients i ON i.id = mi.ingredient_id
+                    WHERE mi.medicine_id BETWEEN :start_id AND :end_id
+                    GROUP BY mi.medicine_id
+                ) ing
+                WHERE m.id = ing.medicine_id
+                """
+            ),
+            {"start_id": start_id, "end_id": end_id},
         )
-    )
-    db.execute(
-        text(
-            """
-            UPDATE medicines
-            SET search_vector =
-                setweight(to_tsvector('english', coalesce(brand_name, '')), 'A') ||
-                setweight(to_tsvector('simple', coalesce(jan_aushadhi_code, '')), 'A')
-            WHERE search_vector IS NULL
-            """
+        db.execute(
+            text(
+                """
+                UPDATE medicines
+                SET search_vector =
+                    setweight(to_tsvector('english', coalesce(brand_name, '')), 'A') ||
+                    setweight(to_tsvector('simple', coalesce(jan_aushadhi_code, '')), 'A')
+                WHERE id BETWEEN :start_id AND :end_id AND search_vector IS NULL
+                """
+            ),
+            {"start_id": start_id, "end_id": end_id},
         )
-    )
-    db.commit()
+        db.commit()
 
 
 def refresh_medicine_search_vector(db: Session, medicine_id: int) -> None:
@@ -177,9 +191,9 @@ def refresh_medicine_search_vector(db: Session, medicine_id: int) -> None:
                 setweight(to_tsvector('english', coalesce(m.brand_name, '')), 'A') ||
                 setweight(to_tsvector('simple', coalesce(m.jan_aushadhi_code, '')), 'A') ||
                 setweight(to_tsvector('english', coalesce((
-                    SELECT string_agg(ai.name || ' ' || coalesce(mi.raw_strength_text, ''), ' ')
+                    SELECT string_agg(i.ingredient_name || ' ' || coalesce(mi.raw_strength_text, ''), ' ')
                     FROM medicine_ingredients mi
-                    JOIN active_ingredients ai ON ai.id = mi.ingredient_id
+                    JOIN ingredients i ON i.id = mi.ingredient_id
                     WHERE mi.medicine_id = m.id
                 ), '')), 'A') ||
                 setweight(to_tsvector('english', coalesce(m.dosage_form, '')), 'C')
@@ -201,23 +215,42 @@ class RealDataImporter:
         }
         self._ing_cache: dict[str, int] = {
             row.normalized_name: row.id
-            for row in db.execute(select(ActiveIngredient.id, ActiveIngredient.normalized_name))
+            for row in db.execute(select(Ingredient.id, Ingredient.normalized_name))
+        }
+        self._slug_cache: set[str] = {
+            row[0] for row in db.execute(select(Medicine.slug))
+        }
+        self._fingerprint_cache: set[str] = {
+            row[0] for row in db.execute(select(Medicine.import_fingerprint))
         }
 
-    def _get_or_create_manufacturer(self, name: str | None) -> int | None:
+    def _allocate_unique_slug(self, brand_name: str, suffix: str | None = None) -> str:
+        candidate = slugify_medicine_name(brand_name, suffix)
+        if candidate not in self._slug_cache:
+            self._slug_cache.add(candidate)
+            return candidate
+        counter = 2
+        while True:
+            numbered = slugify_medicine_name(brand_name, f"{suffix}-{counter}" if suffix else str(counter))
+            if numbered not in self._slug_cache:
+                self._slug_cache.add(numbered)
+                return numbered
+            counter += 1
+
+    def _get_or_create_manufacturer(self, name: str | None) -> tuple[int | None, str | None]:
         if not name or not name.strip():
-            return None
+            return None, None
         clean_name = " ".join(name.strip().split())
         norm = normalize_text(clean_name)
         if not norm:
-            return None
+            return None, None
         if norm in self._mfg_cache:
-            return self._mfg_cache[norm]
+            return self._mfg_cache[norm], norm
         mfg = Manufacturer(name=clean_name, normalized_name=norm, country="India")
         self.db.add(mfg)
         self.db.flush()
         self._mfg_cache[norm] = mfg.id
-        return mfg.id
+        return mfg.id, norm
 
     def _get_or_create_ingredient(self, name: str) -> int:
         norm = normalize_ingredient_name(name)
@@ -226,16 +259,93 @@ class RealDataImporter:
         if norm in self._ing_cache:
             return self._ing_cache[norm]
         display = norm.title()
-        ing = ActiveIngredient(name=display, normalized_name=norm)
+        ing = Ingredient(ingredient_name=display, normalized_name=norm)
         self.db.add(ing)
         self.db.flush()
         self._ing_cache[norm] = ing.id
         return ing.id
 
+    def _prewarm_entities(
+        self,
+        mfg_names: Iterable[str | None],
+        ing_names: Iterable[str],
+    ) -> None:
+        """Bulk-insert missing manufacturers and ingredients to minimize DB round-trips."""
+        pending_mfgs: dict[str, str] = {}
+        for mfg_raw in mfg_names:
+            if mfg_raw and mfg_raw.strip():
+                clean_mfg = " ".join(mfg_raw.strip().split())
+                norm_mfg = normalize_text(clean_mfg)
+                if norm_mfg and norm_mfg not in self._mfg_cache and norm_mfg not in pending_mfgs:
+                    pending_mfgs[norm_mfg] = clean_mfg
+
+        pending_ings: set[str] = set()
+        for ing_raw in ing_names:
+            norm_ing = normalize_ingredient_name(ing_raw) or normalize_text(ing_raw)
+            if norm_ing and norm_ing not in self._ing_cache:
+                pending_ings.add(norm_ing)
+
+        mfg_items = [Manufacturer(name=name, normalized_name=norm, country="India") for norm, name in pending_mfgs.items()]
+        for i in range(0, len(mfg_items), 1000):
+            chunk = mfg_items[i : i + 1000]
+            self.db.add_all(chunk)
+            self.db.flush()
+            for mfg in chunk:
+                self._mfg_cache[mfg.normalized_name] = mfg.id
+
+        ing_items = [Ingredient(ingredient_name=norm.title(), normalized_name=norm) for norm in sorted(pending_ings)]
+        for i in range(0, len(ing_items), 1000):
+            chunk = ing_items[i : i + 1000]
+            self.db.add_all(chunk)
+            self.db.flush()
+            for ing in chunk:
+                self._ing_cache[ing.normalized_name] = ing.id
+
+        if mfg_items or ing_items:
+            self.db.commit()
+
+    def _flush_medicine_batch(self, pending_rows: list[dict], chunk_size: int = 1000) -> None:
+        """Insert a batch of medicines with linked ingredients, prices, and sources."""
+        if not pending_rows:
+            return
+        for start in range(0, len(pending_rows), chunk_size):
+            chunk = pending_rows[start : start + chunk_size]
+            med_payloads = [item["medicine"] for item in chunk]
+            inserted_ids = list(
+                self.db.execute(
+                    insert(Medicine).values(med_payloads).returning(Medicine.id),
+                ).scalars()
+            )
+            ing_payloads: list[dict] = []
+            price_payloads: list[dict] = []
+            source_payloads: list[dict] = []
+            for med_id, item in zip(inserted_ids, chunk, strict=True):
+                for ing_row in item["ingredients"]:
+                    ing_row["medicine_id"] = med_id
+                    ing_payloads.append(ing_row)
+                item["price"]["medicine_id"] = med_id
+                price_payloads.append(item["price"])
+                item["source"]["medicine_id"] = med_id
+                source_payloads.append(item["source"])
+
+            if ing_payloads:
+                self.db.execute(insert(MedicineIngredient).values(ing_payloads))
+            if price_payloads:
+                self.db.execute(insert(MedicinePrice).values(price_payloads))
+            if source_payloads:
+                self.db.execute(
+                    pg_insert(MedicineSource)
+                    .values(source_payloads)
+                    .on_conflict_do_nothing(constraint="uq_medicine_sources_medicine_source"),
+                )
+        self.db.commit()
+
     def import_jan_aushadhi_csv(
         self,
         csv_path: Path,
         source_name: str = "PMBI Jan Aushadhi Rate Card",
+        source_url: str | None = "https://janaushadhi.gov.in",
+        licence: str | None = "Public Government Rate Card (PMBI)",
         imported_by: int | None = None,
     ) -> ImportStats:
         stats = ImportStats()
@@ -245,6 +355,31 @@ class RealDataImporter:
         }
         now = datetime.now(timezone.utc)
 
+        raw_ings: list[str] = []
+        with csv_path.open("r", encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                comp_raw = (row.get("composition") or "").strip()
+                if comp_raw:
+                    for part in comp_raw.split("|"):
+                        pieces = [p.strip() for p in part.split(":") if p.strip()]
+                        if pieces:
+                            raw_ings.append(pieces[0])
+        self._prewarm_entities([], raw_ings)
+
+        batch = DataImportBatch(
+            source_name=source_name,
+            file_name=csv_path.name,
+            records_total=0,
+            records_inserted=0,
+            records_skipped=0,
+            status="running",
+            imported_by=imported_by,
+        )
+        self.db.add(batch)
+        self.db.commit()
+        batch_id = batch.id
+
+        pending_rows: list[dict] = []
         with csv_path.open("r", encoding="utf-8-sig", newline="") as handle:
             reader = csv.DictReader(handle)
             for row in reader:
@@ -289,81 +424,131 @@ class RealDataImporter:
                     route,
                     [(i_id, s_val, s_unit) for i_id, s_val, s_unit, _ in parsed_ingredients],
                 )
-
-                med = Medicine(
-                    brand_name=name,
-                    normalized_brand_name=normalize_text(name),
+                norm_brand = normalize_text(name)
+                fingerprint = compute_import_fingerprint(
                     category="jan_aushadhi",
                     jan_aushadhi_code=ja_code,
-                    manufacturer_id=None,  # Manufacturer is not present in PMBI rate card CSV
+                    normalized_brand_name=norm_brand,
+                    manufacturer_normalized_name=None,
                     dosage_form=dosage_form,
-                    route=route,
-                    pack_size=pack_qty,
-                    pack_unit=pack_unit,
                     pack_label=pack_label,
                     composition_hash=comp_hash,
-                    is_discontinued=False,
                 )
-                self.db.add(med)
-                self.db.flush()
-
-                for idx, (ing_id, s_val, s_unit, raw_s) in enumerate(parsed_ingredients, start=1):
-                    self.db.add(
-                        MedicineIngredient(
-                            medicine_id=med.id,
-                            ingredient_id=ing_id,
-                            strength_value=s_val,
-                            strength_unit=s_unit,
-                            raw_strength_text=raw_s,
-                            display_order=idx,
-                        )
-                    )
-
-                self.db.add(
-                    MedicinePrice(
-                        medicine_id=med.id,
-                        mrp=mrp,
-                        unit_price=_compute_unit_price(mrp, pack_qty),
-                        currency="INR",
-                        price_source=source_name,
-                        source_reference=f"PMBI Drug Code #{ja_code}",
-                        verification_status="verified" if mrp is not None else "pending_review",
-                        is_current=True,
-                        last_updated_at=now,
-                    )
-                )
+                if fingerprint in self._fingerprint_cache:
+                    stats.skipped += 1
+                    continue
+                self._fingerprint_cache.add(fingerprint)
                 existing_codes.add(ja_code)
+
+                is_verified = mrp is not None
+                pending_rows.append(
+                    {
+                        "medicine": {
+                            "brand_name": name,
+                            "normalized_brand_name": norm_brand,
+                            "slug": self._allocate_unique_slug(name, ja_code),
+                            "category": "jan_aushadhi",
+                            "jan_aushadhi_code": ja_code,
+                            "manufacturer_id": None,
+                            "dosage_form": dosage_form,
+                            "strength": format_medicine_strength(raw_s for _, _, _, raw_s in parsed_ingredients),
+                            "route": route,
+                            "pack_size": pack_qty,
+                            "pack_unit": pack_unit,
+                            "pack_label": pack_label,
+                            "composition_hash": comp_hash,
+                            "import_fingerprint": fingerprint,
+                            "is_discontinued": False,
+                        },
+                        "ingredients": [
+                            {
+                                "ingredient_id": ing_id,
+                                "ingredient_strength": s_val,
+                                "strength_unit": s_unit,
+                                "raw_strength_text": raw_s,
+                                "display_order": idx,
+                            }
+                            for idx, (ing_id, s_val, s_unit, raw_s) in enumerate(parsed_ingredients, start=1)
+                        ],
+                        "price": {
+                            "mrp": mrp,
+                            "selling_price": mrp,
+                            "price_per_unit": _compute_unit_price(mrp, pack_qty),
+                            "currency": "INR",
+                            "source": source_name,
+                            "source_url": source_url,
+                            "source_reference": f"PMBI Drug Code #{ja_code}",
+                            "verified": is_verified,
+                            "verification_status": "verified" if is_verified else "pending_review",
+                            "is_current": True,
+                            "last_updated": now,
+                        },
+                        "source": {
+                            "source_name": source_name,
+                            "source_url": source_url,
+                            "licence": licence,
+                            "source_record_id": ja_code,
+                            "import_batch_id": batch_id,
+                            "imported_at": now,
+                        },
+                    }
+                )
                 stats.inserted += 1
 
-        self.db.add(
-            DataImportBatch(
-                source_name=source_name,
-                file_name=csv_path.name,
-                records_total=stats.total,
-                records_inserted=stats.inserted,
-                records_skipped=stats.skipped,
-                status="completed",
-                imported_by=imported_by,
-            )
-        )
-        self.db.commit()
+        self._flush_medicine_batch(pending_rows)
+        batch_row = self.db.get(DataImportBatch, batch_id)
+        if batch_row is not None:
+            batch_row.records_total = stats.total
+            batch_row.records_inserted = stats.inserted
+            batch_row.records_skipped = stats.skipped
+            batch_row.status = "completed"
+            self.db.commit()
         return stats
+
+    def _prewarm_indian_catalog_entities(self, csv_path: Path, limit: int | None = None) -> None:
+        """Bulk-insert missing manufacturers and ingredients in batches to minimize DB round-trips."""
+        mfg_names: list[str | None] = []
+        ing_names: list[str] = []
+        seen = 0
+        with csv_path.open("r", encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                if limit is not None and seen >= limit:
+                    break
+                seen += 1
+                mfg_names.append(row.get("manufacturer_name"))
+                for col in ("short_composition1", "short_composition2"):
+                    parsed = parse_composition_segment(row.get(col))
+                    if parsed:
+                        ing_names.append(parsed[0])
+        self._prewarm_entities(mfg_names, ing_names)
 
     def import_indian_medicine_csv(
         self,
         csv_path: Path,
         source_name: str = "Indian Medicine Catalog (1mg public dataset)",
+        source_url: str | None = "https://github.com/junioralive/Indian-Medicine-Dataset",
+        licence: str | None = None,
         imported_by: int | None = None,
         limit: int | None = None,
         batch_size: int = 2000,
     ) -> ImportStats:
         stats = ImportStats()
         now = datetime.now(timezone.utc)
-        existing_brands = {
-            (row[0], row[1])
-            for row in self.db.execute(select(Medicine.normalized_brand_name, Medicine.pack_label))
-        }
+        self._prewarm_indian_catalog_entities(csv_path, limit=limit)
+        batch = DataImportBatch(
+            source_name=source_name,
+            file_name=csv_path.name,
+            records_total=0,
+            records_inserted=0,
+            records_skipped=0,
+            status="running",
+            imported_by=imported_by,
+        )
+        self.db.add(batch)
+        self.db.commit()
+        batch_id = batch.id
 
+        pending_rows: list[dict] = []
         with csv_path.open("r", encoding="utf-8-sig", newline="") as handle:
             reader = csv.DictReader(handle)
             for row in reader:
@@ -378,11 +563,6 @@ class RealDataImporter:
 
                 pack_label = " ".join((row.get("pack_size_label") or "").split()) or None
                 norm_brand = normalize_text(brand_name)
-                dedupe_key = (norm_brand, pack_label)
-                if dedupe_key in existing_brands:
-                    stats.skipped += 1
-                    continue
-                existing_brands.add(dedupe_key)
 
                 mrp = _to_decimal(row.get("price(₹)") or row.get("mrp"))
                 is_discontinued = (row.get("Is_discontinued") or "").strip().upper() == "TRUE"
@@ -393,7 +573,7 @@ class RealDataImporter:
                     dosage_form = normalize_dosage_form(brand_name)
                 route = infer_route_from_dosage_form(dosage_form)
 
-                mfg_id = self._get_or_create_manufacturer(mfg_name)
+                mfg_id, mfg_norm = self._get_or_create_manufacturer(mfg_name)
 
                 raw_segments = [
                     row.get("short_composition1"),
@@ -425,65 +605,88 @@ class RealDataImporter:
                     mfg_name or "",
                     [item[4] for item in parsed_ingredients],
                 )
-
-                med = Medicine(
-                    brand_name=brand_name,
-                    normalized_brand_name=normalize_text(brand_name),
+                fingerprint = compute_import_fingerprint(
                     category=category,
                     jan_aushadhi_code=None,
-                    manufacturer_id=mfg_id,
+                    normalized_brand_name=norm_brand,
+                    manufacturer_normalized_name=mfg_norm,
                     dosage_form=dosage_form,
-                    route=route,
-                    pack_size=pack_size,
-                    pack_unit=pack_unit,
                     pack_label=pack_label,
                     composition_hash=comp_hash,
-                    is_discontinued=is_discontinued,
                 )
-                self.db.add(med)
+                if fingerprint in self._fingerprint_cache:
+                    stats.skipped += 1
+                    continue
+                self._fingerprint_cache.add(fingerprint)
 
-                for idx, (ing_id, s_val, s_unit, raw_s, _) in enumerate(parsed_ingredients, start=1):
-                    self.db.add(
-                        MedicineIngredient(
-                            medicine=med,
-                            ingredient_id=ing_id,
-                            strength_value=s_val,
-                            strength_unit=s_unit,
-                            raw_strength_text=raw_s,
-                            display_order=idx,
-                        )
-                    )
-
-                self.db.add(
-                    MedicinePrice(
-                        medicine=med,
-                        mrp=mrp,
-                        unit_price=_compute_unit_price(mrp, pack_size),
-                        currency="INR",
-                        price_source=source_name,
-                        source_reference=f"Catalog ID {row.get('id', '').strip() or 'N/A'}",
-                        verification_status="unverified",
-                        is_current=True,
-                        last_updated_at=now,
-                    )
+                catalog_id = row.get("id", "").strip() or None
+                pending_rows.append(
+                    {
+                        "medicine": {
+                            "brand_name": brand_name,
+                            "normalized_brand_name": norm_brand,
+                            "slug": self._allocate_unique_slug(brand_name, catalog_id),
+                            "category": category,
+                            "jan_aushadhi_code": None,
+                            "manufacturer_id": mfg_id,
+                            "dosage_form": dosage_form,
+                            "strength": format_medicine_strength(raw_s for _, _, _, raw_s, _ in parsed_ingredients),
+                            "route": route,
+                            "pack_size": pack_size,
+                            "pack_unit": pack_unit,
+                            "pack_label": pack_label,
+                            "composition_hash": comp_hash,
+                            "import_fingerprint": fingerprint,
+                            "is_discontinued": is_discontinued,
+                        },
+                        "ingredients": [
+                            {
+                                "ingredient_id": ing_id,
+                                "ingredient_strength": s_val,
+                                "strength_unit": s_unit,
+                                "raw_strength_text": raw_s,
+                                "display_order": idx,
+                            }
+                            for idx, (ing_id, s_val, s_unit, raw_s, _) in enumerate(parsed_ingredients, start=1)
+                        ],
+                        "price": {
+                            "mrp": mrp,
+                            "selling_price": None,
+                            "price_per_unit": _compute_unit_price(mrp, pack_size),
+                            "currency": "INR",
+                            "source": source_name,
+                            "source_url": source_url,
+                            "source_reference": f"Catalog ID {catalog_id or 'N/A'}",
+                            "verified": False,
+                            "verification_status": "unverified",
+                            "is_current": True,
+                            "last_updated": now,
+                        },
+                        "source": {
+                            "source_name": source_name,
+                            "source_url": source_url,
+                            "licence": licence,
+                            "source_record_id": catalog_id,
+                            "import_batch_id": batch_id,
+                            "imported_at": now,
+                        },
+                    }
                 )
                 stats.inserted += 1
 
-                if stats.inserted % 500 == 0:
-                    self.db.flush()
-                if stats.inserted % batch_size == 0:
-                    self.db.commit()
+                if len(pending_rows) >= batch_size:
+                    self._flush_medicine_batch(pending_rows)
+                    pending_rows.clear()
 
-        self.db.add(
-            DataImportBatch(
-                source_name=source_name,
-                file_name=csv_path.name,
-                records_total=stats.total,
-                records_inserted=stats.inserted,
-                records_skipped=stats.skipped,
-                status="completed",
-                imported_by=imported_by,
-            )
-        )
-        self.db.commit()
+        if pending_rows:
+            self._flush_medicine_batch(pending_rows)
+            pending_rows.clear()
+
+        batch_row = self.db.get(DataImportBatch, batch_id)
+        if batch_row is not None:
+            batch_row.records_total = stats.total
+            batch_row.records_inserted = stats.inserted
+            batch_row.records_skipped = stats.skipped
+            batch_row.status = "completed"
+            self.db.commit()
         return stats

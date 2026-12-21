@@ -32,9 +32,11 @@ def ensure_admin_user(db) -> User:
     existing = db.execute(select(User).where(User.email == settings.ADMIN_EMAIL)).scalar_one_or_none()
     if existing:
         return existing
+    if not settings.ADMIN_PASSWORD:
+        raise RuntimeError("ADMIN_PASSWORD must be set in backend/.env before seeding a new admin user.")
     admin = User(
         email=settings.ADMIN_EMAIL,
-        full_name="DavaDisha Administrator",
+        name="DavaDisha Administrator",
         password_hash=hash_password(settings.ADMIN_PASSWORD),
         role="admin",
         is_active=True,
@@ -45,13 +47,28 @@ def ensure_admin_user(db) -> User:
     return admin
 
 
+def _resolve_indian_csv_path(raw_dir: Path, explicit_path: str | None) -> Path:
+    if explicit_path:
+        return Path(explicit_path).expanduser().resolve()
+    preferred = raw_dir / "indian_medicines.csv"
+    if preferred.exists():
+        return preferred
+    return raw_dir / "indian_medicine_data.csv"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Ingest real Indian medicine and Jan Aushadhi datasets.")
     parser.add_argument(
         "--indian-limit",
         type=int,
         default=None,
-        help="Optional row limit for indian_medicine_data.csv (defaults to importing all rows).",
+        help="Optional row limit for the Indian medicines CSV (defaults to importing all rows).",
+    )
+    parser.add_argument(
+        "--indian-file",
+        type=str,
+        default=None,
+        help="Optional path to Indian medicines CSV (defaults to data/raw/indian_medicines.csv or data/raw/indian_medicine_data.csv).",
     )
     args = parser.parse_args()
 
@@ -60,7 +77,7 @@ def main() -> None:
         raw_dir / "janaushadhi_pmbi.csv",
         raw_dir / "janaushadhi_full.csv",
     ]
-    indian_file = raw_dir / "indian_medicine_data.csv"
+    indian_file = _resolve_indian_csv_path(raw_dir, args.indian_file)
 
     with SessionLocal() as db:
         admin = ensure_admin_user(db)
