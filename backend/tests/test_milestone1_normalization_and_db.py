@@ -283,3 +283,40 @@ def test_fastapi_health_check_verifies_postgresql_connection() -> None:
             payload = response.json()
             assert payload["status"] == "ok"
             assert payload["database"] == "connected"
+
+
+def test_aiven_tls_url_normalization_pool_limits_and_health_503() -> None:
+    """Preserve Aiven verify-full TLS parameters, conservative pool limits, and 503 health fallback."""
+    from sqlalchemy.exc import OperationalError
+
+    from app.core.config import Settings
+    from app.core.database import get_db
+
+    aiven_settings = Settings(
+        DATABASE_URL=(
+            "postgres://avnadmin:secret%21pass@pg-demo.aivencloud.com:25060/defaultdb"
+            "?sslmode=verify-full&sslrootcert=/etc/secrets/ca.pem"
+        ),
+        JWT_SECRET_KEY="A_very_strong_random_secret_key_for_unit_testing_only_123456",
+    )
+    assert aiven_settings.DATABASE_URL == (
+        "postgresql+psycopg://avnadmin:secret%21pass@pg-demo.aivencloud.com:25060/defaultdb"
+        "?sslmode=verify-full&sslrootcert=/etc/secrets/ca.pem"
+    )
+    assert aiven_settings.DB_POOL_SIZE == 3
+    assert aiven_settings.DB_MAX_OVERFLOW == 4
+
+    class _FailingSession:
+        def execute(self, *_args, **_kwargs):
+            raise OperationalError("SELECT 1", {}, Exception("connection refused"))
+
+    def _failing_db():
+        yield _FailingSession()
+
+    app.dependency_overrides[get_db] = _failing_db
+    try:
+        with TestClient(app) as client:
+            res = client.get("/api/v1/health")
+            assert res.status_code == 503
+    finally:
+        app.dependency_overrides.clear()

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api import admin_router, auth_router, medicines_router, prescriptions_router, savings_router
 from app.core.config import get_settings
-from app.core.database import check_database_connection, engine, get_read_db
+from app.core.database import check_database_connection, engine, get_db
 
 settings = get_settings()
 SENSITIVE_NO_STORE_PREFIXES = (
@@ -65,7 +65,7 @@ app.include_router(savings_router, prefix=settings.API_V1_PREFIX)
 
 @app.get("/health", tags=["health"])
 @app.get(f"{settings.API_V1_PREFIX}/health", tags=["health"])
-def health_check(db: Session = Depends(get_read_db)) -> dict[str, str]:
+def health_check(db: Session = Depends(get_db)) -> dict[str, str]:
     """Verify API readiness and live PostgreSQL connectivity."""
     try:
         is_connected = check_database_connection(db)

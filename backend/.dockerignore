@@ -1,0 +1,54 @@
+# Secrets, environment files & private certificates
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.jks
+secrets/
+
+# Local virtual environments & Python caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Tests, migrations & development artifacts (not copied into runtime container)
+tests/
+pytest.ini
+requirements-dev.txt
+alembic/
+alembic.ini
+.qa_tmp/
+Dockerfile
+.dockerignore
+
+# Local databases, backups, dumps & raw datasets
+*.dump
+*.pgdump
+*.sql
+*.sql.gz
+*.sql.bz2
+*.sqlite
+*.sqlite3
+*.db
+uploads/
+*.csv
+*.json
+*.log
+
+# Git, IDE & macOS artifacts
+.git/
+.gitignore
+.DS_Store
+*.md

@@ -5,6 +5,7 @@ from io import BytesIO
 from pathlib import Path
 import re
 import shutil
+import threading
 from typing import Iterable
 
 from PIL import Image, ImageFilter, ImageOps, UnidentifiedImageError
@@ -34,6 +35,10 @@ ALLOWED_PDF_CONTENT_TYPES = {"application/pdf", "application/x-pdf"}
 MAX_PDF_PAGES = 10
 MAX_OCR_IMAGE_PIXELS = 25_000_000
 OCR_CONFIDENCE_THRESHOLD = 65.0
+OCR_MAX_CONCURRENT_JOBS = 1
+OCR_CONCURRENCY_TIMEOUT_SECONDS = 15.0
+
+_ocr_semaphore = threading.BoundedSemaphore(OCR_MAX_CONCURRENT_JOBS)
 
 NON_MEDICINE_LINE_RE = re.compile(
     r"^\s*(?:"
@@ -237,94 +242,116 @@ def _preprocess_image_for_ocr(image: Image.Image) -> Image.Image:
     """Apply lightweight deterministic preprocessing to improve Tesseract accuracy."""
     oriented = ImageOps.exif_transpose(image)
     gray = oriented.convert("L")
-    width, height = gray.size
-    if min(width, height) > 0 and max(width, height) < 1200:
-        scale = min(2.0, 1200.0 / float(max(width, height)))
-        gray = gray.resize((max(1, int(width * scale)), max(1, int(height * scale))), Image.Resampling.LANCZOS)
-    contrasted = ImageOps.autocontrast(gray, cutoff=1)
-    return contrasted.filter(ImageFilter.SHARPEN)
+    if oriented is not image:
+        oriented.close()
+    try:
+        width, height = gray.size
+        if min(width, height) > 0 and max(width, height) < 1200:
+            scale = min(2.0, 1200.0 / float(max(width, height)))
+            resized = gray.resize((max(1, int(width * scale)), max(1, int(height * scale))), Image.Resampling.LANCZOS)
+            gray.close()
+            gray = resized
+        contrasted = ImageOps.autocontrast(gray, cutoff=1)
+        try:
+            return contrasted.filter(ImageFilter.SHARPEN)
+        finally:
+            contrasted.close()
+    finally:
+        gray.close()
 
 
 def _ocr_pil_image(image: Image.Image, tesseract_cmd: str) -> list[OCRLine]:
     """Run Tesseract OCR on a PIL Image and return lines paired with mean word confidence."""
     pytesseract.pytesseract.tesseract_cmd = tesseract_cmd
     processed = _preprocess_image_for_ocr(image)
+    try:
+        data = pytesseract.image_to_data(processed, config="--psm 6", output_type=pytesseract.Output.DICT)
+        grouped: dict[tuple[int, int, int], list[tuple[str, float | None]]] = {}
+        n_boxes = len(data.get("text", []))
+        for idx in range(n_boxes):
+            word = (data["text"][idx] or "").strip()
+            if not word:
+                continue
+            raw_conf = data["conf"][idx]
+            try:
+                conf_val = float(raw_conf)
+            except (TypeError, ValueError):
+                conf_val = -1.0
+            key = (
+                int(data["block_num"][idx]),
+                int(data["par_num"][idx]),
+                int(data["line_num"][idx]),
+            )
+            grouped.setdefault(key, []).append((word, conf_val if conf_val >= 0 else None))
 
-    data = pytesseract.image_to_data(processed, config="--psm 6", output_type=pytesseract.Output.DICT)
-    grouped: dict[tuple[int, int, int], list[tuple[str, float | None]]] = {}
-    n_boxes = len(data.get("text", []))
-    for idx in range(n_boxes):
-        word = (data["text"][idx] or "").strip()
-        if not word:
-            continue
-        raw_conf = data["conf"][idx]
-        try:
-            conf_val = float(raw_conf)
-        except (TypeError, ValueError):
-            conf_val = -1.0
-        key = (
-            int(data["block_num"][idx]),
-            int(data["par_num"][idx]),
-            int(data["line_num"][idx]),
-        )
-        grouped.setdefault(key, []).append((word, conf_val if conf_val >= 0 else None))
+        lines: list[OCRLine] = []
+        for key in sorted(grouped.keys()):
+            tokens = grouped[key]
+            text = " ".join(tok for tok, _ in tokens).strip()
+            if not text:
+                continue
+            confs = [c for _, c in tokens if c is not None]
+            mean_conf = round(sum(confs) / len(confs), 1) if confs else None
+            lines.append(OCRLine(text=text, confidence=mean_conf))
 
-    lines: list[OCRLine] = []
-    for key in sorted(grouped.keys()):
-        tokens = grouped[key]
-        text = " ".join(tok for tok, _ in tokens).strip()
-        if not text:
-            continue
-        confs = [c for _, c in tokens if c is not None]
-        mean_conf = round(sum(confs) / len(confs), 1) if confs else None
-        lines.append(OCRLine(text=text, confidence=mean_conf))
+        if not lines:
+            fallback_text = pytesseract.image_to_string(processed, config="--psm 6")
+            for raw_line in fallback_text.splitlines():
+                cleaned = " ".join(raw_line.split())
+                if cleaned:
+                    lines.append(OCRLine(text=cleaned, confidence=None))
 
-    if not lines:
-        fallback_text = pytesseract.image_to_string(processed, config="--psm 6")
-        for raw_line in fallback_text.splitlines():
-            cleaned = " ".join(raw_line.split())
-            if cleaned:
-                lines.append(OCRLine(text=cleaned, confidence=None))
-
-    return lines
+        return lines
+    finally:
+        processed.close()
 
 
-def _render_pdf_to_images(payload: bytes) -> list[Image.Image]:
-    """Render PDF pages into in-memory PIL Images via PyMuPDF without storing files on disk."""
+def _ocr_pdf_stream(payload: bytes, tesseract_cmd: str) -> tuple[int, list[OCRLine]]:
+    """Render and OCR PDF pages sequentially in memory to cap peak RAM on 512 MB hosts."""
     try:
         import pymupdf  # type: ignore[import-untyped]
     except ImportError as exc:  # pragma: no cover - environment safeguard
         raise OCRServiceUnavailableError("PyMuPDF is required to process PDF prescriptions.") from exc
 
-    images: list[Image.Image] = []
     try:
         doc = pymupdf.open(stream=payload, filetype="pdf")
     except Exception as exc:
         raise PrescriptionValidationError("Unable to open uploaded PDF document.", status_code=400) from exc
 
+    all_lines: list[OCRLine] = []
     try:
-        if doc.page_count == 0:
+        page_count = doc.page_count
+        if page_count == 0:
             raise PrescriptionValidationError("Uploaded PDF document has zero pages.", status_code=400)
-        if doc.page_count > MAX_PDF_PAGES:
+        if page_count > MAX_PDF_PAGES:
             raise PrescriptionValidationError(
                 f"PDF exceeds maximum supported page count ({MAX_PDF_PAGES} pages).",
                 status_code=400,
             )
-        matrix = pymupdf.Matrix(220 / 72, 220 / 72)
+
+        scale = 220 / 72
+        matrix = pymupdf.Matrix(scale, scale)
+        # Validate page dimensions up front before invoking OCR on any page.
         for page in doc:
             rect = page.rect
-            est_pixels = (rect.width * (220 / 72)) * (rect.height * (220 / 72))
+            est_pixels = (rect.width * scale) * (rect.height * scale)
             if est_pixels > MAX_OCR_IMAGE_PIXELS:
                 raise PrescriptionValidationError(
                     "PDF page dimensions exceed safe rendering limits.",
                     status_code=413,
                 )
+
+        for page in doc:
             pix = page.get_pixmap(matrix=matrix, alpha=False)
-            images.append(Image.open(BytesIO(pix.tobytes("png"))).copy())
+            png_bytes = pix.tobytes("png")
+            del pix
+            with Image.open(BytesIO(png_bytes)) as page_img:
+                all_lines.extend(_ocr_pil_image(page_img, tesseract_cmd))
+            del png_bytes
     finally:
         doc.close()
 
-    return images
+    return page_count, all_lines
 
 
 def run_ocr_on_upload(
@@ -341,18 +368,22 @@ def run_ocr_on_upload(
     )
     tesseract_cmd = resolve_tesseract_cmd()
 
-    if kind == "pdf":
-        images = _render_pdf_to_images(payload)
-    else:
+    acquired = _ocr_semaphore.acquire(timeout=OCR_CONCURRENCY_TIMEOUT_SECONDS)
+    if not acquired:
+        raise OCRServiceUnavailableError(
+            "OCR scanner is currently busy processing another prescription. Please retry in a few seconds."
+        )
+
+    try:
+        if kind == "pdf":
+            page_count, all_lines = _ocr_pdf_stream(payload, tesseract_cmd)
+            return kind, resolved_mime, page_count, all_lines
+
         with Image.open(BytesIO(payload)) as img:
-            images = [img.copy()]
-
-    all_lines: list[OCRLine] = []
-    for image in images:
-        all_lines.extend(_ocr_pil_image(image, tesseract_cmd))
-
-    full_text = "\n".join(line.text for line in all_lines).strip()
-    return kind, resolved_mime, len(images), all_lines
+            all_lines = _ocr_pil_image(img, tesseract_cmd)
+        return kind, resolved_mime, 1, all_lines
+    finally:
+        _ocr_semaphore.release()
 
 
 def _clean_candidate_line(raw_line: str) -> tuple[str, str] | None:

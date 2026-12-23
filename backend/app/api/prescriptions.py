@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.api.medicines import _serialize_summary
@@ -119,7 +120,8 @@ async def upload_prescription(
     filename = file.filename or "prescription"
     try:
         payload = await _read_bounded_upload(file, settings.MAX_OCR_IMAGE_BYTES)
-        result = process_prescription_upload(
+        result = await run_in_threadpool(
+            process_prescription_upload,
             db,
             filename=filename,
             content_type=file.content_type,

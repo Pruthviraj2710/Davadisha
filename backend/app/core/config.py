@@ -54,6 +54,11 @@ class Settings(BaseSettings):
     POSTGRES_USER: str | None = None
     POSTGRES_PASSWORD: str | None = None
 
+    DB_POOL_SIZE: int = 3
+    DB_MAX_OVERFLOW: int = 4
+    DB_POOL_TIMEOUT: int = 10
+    DB_POOL_RECYCLE: int = 300
+
     JWT_SECRET_KEY: str | None = None
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 480
@@ -85,6 +90,10 @@ class Settings(BaseSettings):
         self.JWT_SECRET_KEY = secret
         if "*" in self.cors_origins_list:
             raise ValueError("Wildcard '*' in CORS_ORIGINS is not permitted when credentials are enabled.")
+        if self.DB_POOL_SIZE < 1 or self.DB_MAX_OVERFLOW < 0:
+            raise ValueError("DB_POOL_SIZE must be >= 1 and DB_MAX_OVERFLOW must be >= 0.")
+        if self.DB_POOL_TIMEOUT < 1 or self.DB_POOL_RECYCLE < 30:
+            raise ValueError("DB_POOL_TIMEOUT must be >= 1 and DB_POOL_RECYCLE must be >= 30.")
         return self
 
     @model_validator(mode="after")

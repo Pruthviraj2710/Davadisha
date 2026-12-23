@@ -202,5 +202,19 @@ def test_prescription_ocr_pixel_limit_and_rate_limit(monkeypatch) -> None:
             )
             assert throttled.status_code == 429
             assert "retry-after" in {k.lower(): v for k, v in throttled.headers.items()}
+
+            # Bounded OCR concurrency returns 503 cleanly when single worker slot is busy
+            reset_rate_limits()
+            monkeypatch.setattr(prescription_ocr, "OCR_CONCURRENCY_TIMEOUT_SECONDS", 0.05)
+            acquired = prescription_ocr._ocr_semaphore.acquire(blocking=False)
+            assert acquired is True
+            try:
+                busy = client.post(
+                    "/api/v1/prescriptions/upload",
+                    files={"file": ("rx.png", tiny_png, "image/png")},
+                )
+                assert busy.status_code == 503
+            finally:
+                prescription_ocr._ocr_semaphore.release()
     finally:
         reset_rate_limits()
