@@ -32,6 +32,7 @@ ALLOWED_IMAGE_CONTENT_TYPES = {
 ALLOWED_PDF_CONTENT_TYPES = {"application/pdf", "application/x-pdf"}
 
 MAX_PDF_PAGES = 10
+MAX_OCR_IMAGE_PIXELS = 25_000_000
 OCR_CONFIDENCE_THRESHOLD = 65.0
 
 NON_MEDICINE_LINE_RE = re.compile(
@@ -93,6 +94,11 @@ class PrescriptionValidationError(Exception):
     def __init__(self, message: str, status_code: int = 400):
         super().__init__(message)
         self.status_code = status_code
+
+
+def status_code_for_pixel_limit() -> int:
+    """HTTP status returned when image dimensions exceed safe decompression thresholds."""
+    return 413
 
 
 class OCRServiceUnavailableError(Exception):
@@ -200,10 +206,27 @@ def validate_prescription_bytes(
 
     try:
         with Image.open(BytesIO(payload)) as img:
+            width, height = img.size
+            if width * height > MAX_OCR_IMAGE_PIXELS:
+                raise PrescriptionValidationError(
+                    "Uploaded image dimensions exceed safe processing limits.",
+                    status_code=status_code_for_pixel_limit(),
+                )
             img.verify()
         with Image.open(BytesIO(payload)) as img_check:
+            width_check, height_check = img_check.size
+            if width_check * height_check > MAX_OCR_IMAGE_PIXELS:
+                raise PrescriptionValidationError(
+                    "Uploaded image dimensions exceed safe processing limits.",
+                    status_code=status_code_for_pixel_limit(),
+                )
             img_check.load()
             fmt = (img_check.format or "PNG").lower()
+    except Image.DecompressionBombError as exc:
+        raise PrescriptionValidationError(
+            "Uploaded image dimensions exceed safe processing limits.",
+            status_code=status_code_for_pixel_limit(),
+        ) from exc
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise PrescriptionValidationError("Uploaded file is not a readable or valid image.", status_code=400) from exc
 
@@ -289,6 +312,13 @@ def _render_pdf_to_images(payload: bytes) -> list[Image.Image]:
             )
         matrix = pymupdf.Matrix(220 / 72, 220 / 72)
         for page in doc:
+            rect = page.rect
+            est_pixels = (rect.width * (220 / 72)) * (rect.height * (220 / 72))
+            if est_pixels > MAX_OCR_IMAGE_PIXELS:
+                raise PrescriptionValidationError(
+                    "PDF page dimensions exceed safe rendering limits.",
+                    status_code=413,
+                )
             pix = page.get_pixmap(matrix=matrix, alpha=False)
             images.append(Image.open(BytesIO(pix.tobytes("png"))).copy())
     finally:

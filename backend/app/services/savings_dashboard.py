@@ -109,14 +109,17 @@ def _load_medicine_for_comparison(db: Session, medicine_id: int) -> Medicine | N
 def record_explicit_comparison(
     db: Session,
     *,
+    user_id: int,
     reference_medicine_id: int,
     alternative_medicine_id: int,
 ) -> SavedComparisonRecordResponse:
     """
     Validate equivalence and pricing against real PostgreSQL records using
     existing matching and price-comparison services, and persist an audit-log entry
-    ONLY when explicitly requested by a user comparison action.
+    scoped to the authenticated user.
     """
+    if user_id <= 0:
+        raise ComparisonValidationError("Authenticated user ownership is required.")
     if reference_medicine_id == alternative_medicine_id:
         raise ComparisonValidationError("Reference and alternative medicine IDs must be different.")
 
@@ -214,6 +217,7 @@ def record_explicit_comparison(
     }
 
     log_entry = AuditLog(
+        user_id=user_id,
         entity_type=COMPARISON_ENTITY_TYPE,
         entity_id=reference.id,
         action=COMPARISON_ACTION,
@@ -300,6 +304,7 @@ def _matches_medicine_filter(record: SavedComparisonRecordResponse, medicine_fil
 def get_savings_dashboard(
     db: Session,
     *,
+    user_id: int,
     date_from: date | None = None,
     date_to: date | None = None,
     medicine: str | None = None,
@@ -308,8 +313,10 @@ def get_savings_dashboard(
 ) -> SavingsDashboardResponse:
     """
     Aggregate real savings KPIs, cost summaries, monthly series, and recent comparison
-    records solely from explicitly persisted AuditLog comparison entries.
+    records solely from explicitly persisted AuditLog comparison entries owned by `user_id`.
     """
+    if user_id <= 0:
+        raise ComparisonValidationError("Authenticated user ownership is required.")
     if date_from is not None and date_to is not None and date_from > date_to:
         raise ComparisonValidationError("'date_from' cannot be later than 'date_to'.")
 
@@ -318,6 +325,7 @@ def get_savings_dashboard(
         .where(
             AuditLog.entity_type == COMPARISON_ENTITY_TYPE,
             AuditLog.action == COMPARISON_ACTION,
+            AuditLog.user_id == user_id,
         )
         .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
     )

@@ -12,7 +12,7 @@ from app.schemas.admin import (
     AdminOverviewResponse,
     AdminPriceUpdateRequest,
 )
-from app.schemas.auth import AuthUserResponse, LoginRequest, TokenResponse
+from app.schemas.auth import AuthUserResponse, LoginRequest, RegisterRequest, TokenResponse
 from app.schemas.medicine import (
     CategoriesResponse,
     ExcludedCandidateResponse,
@@ -63,6 +63,7 @@ __all__ = [
     "AuthUserResponse",
     "CategoriesResponse",
     "LoginRequest",
+    "RegisterRequest",
     "TokenResponse",
     "ComparedMedicineFilterOptionResponse",
     "ComparisonMedicineSnapshotResponse",

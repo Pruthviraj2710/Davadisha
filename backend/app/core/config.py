@@ -83,6 +83,8 @@ class Settings(BaseSettings):
         if len(secret.encode("utf-8")) < 32:
             raise ValueError("JWT_SECRET_KEY must be at least 32 bytes long for HS256 signing.")
         self.JWT_SECRET_KEY = secret
+        if "*" in self.cors_origins_list:
+            raise ValueError("Wildcard '*' in CORS_ORIGINS is not permitted when credentials are enabled.")
         return self
 
     @model_validator(mode="after")

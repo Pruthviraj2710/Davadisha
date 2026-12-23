@@ -12,6 +12,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.database import engine, get_db
+from app.core.rate_limit import (
+    LOGIN_FAILURE_MAX_ATTEMPTS,
+    REGISTER_IP_MAX_ATTEMPTS,
+    reset_rate_limits,
+)
 from app.core.security import create_access_token, hash_password, verify_password
 from app.main import app
 from app.models.admin import AuditLog, DataImportBatch, User
@@ -498,6 +503,199 @@ def test_security_jwt_config_bcrypt_expired_inactive_and_role_downgrade() -> Non
                         ).status_code
                         == 401
                     )
+            finally:
+                app.dependency_overrides.clear()
+        finally:
+            tx.rollback()
+
+
+def test_public_user_registration_role_lock_and_duplicate_email() -> None:
+    """Public signup always creates role='user', rejects elevated role payloads, and blocks duplicate emails."""
+    reset_rate_limits()
+    with engine.connect() as conn:
+        tx = conn.begin()
+        try:
+            session = Session(bind=conn, join_transaction_mode="create_savepoint")
+
+            def _override_get_db():
+                yield session
+
+            app.dependency_overrides[get_db] = _override_get_db
+            try:
+                with TestClient(app) as client:
+                    # 1. Valid ordinary registration -> 201 Created, role="user", JWT verified by /auth/me
+                    reg_res = client.post(
+                        "/api/v1/auth/register",
+                        json={
+                            "name": "  Asha   Kulkarni ",
+                            "email": "Asha.TestUser@Example.COM",
+                            "password": "StrongPassword#2026",
+                        },
+                    )
+                    assert reg_res.status_code == 201, reg_res.text
+                    reg_data = reg_res.json()
+                    assert reg_data["user"]["email"] == "asha.testuser@example.com"
+                    assert reg_data["user"]["name"] == "Asha Kulkarni"
+                    assert reg_data["user"]["role"] == "user"
+                    assert reg_data["user"]["is_active"] is True
+                    user_token = reg_data["access_token"]
+
+                    # Verify bcrypt password hash (never plaintext) and DB role="user"
+                    db_user = session.execute(
+                        select(User).where(User.email == "asha.testuser@example.com")
+                    ).scalar_one()
+                    assert db_user.role == "user"
+                    assert db_user.password_hash.startswith("$2")
+                    assert verify_password("StrongPassword#2026", db_user.password_hash)
+
+                    # Verify /auth/me returns authenticated user & admin routes stay forbidden (403)
+                    headers = {"Authorization": f"Bearer {user_token}"}
+                    me_res = client.get("/api/v1/auth/me", headers=headers)
+                    assert me_res.status_code == 200
+                    assert me_res.json()["role"] == "user"
+                    assert client.get("/api/v1/admin/overview", headers=headers).status_code == 403
+
+                    # 2. Duplicate email (case-insensitive) -> 409 Conflict
+                    dup_res = client.post(
+                        "/api/v1/auth/register",
+                        json={
+                            "name": "Another Asha",
+                            "email": "asha.testuser@example.com",
+                            "password": "AnotherPassword#2026",
+                        },
+                    )
+                    assert dup_res.status_code == 409
+
+                    # 3. Attempting self-registration with role="admin" or "editor" -> 422 rejected
+                    for attempted_role in ("admin", "editor"):
+                        escalate_res = client.post(
+                            "/api/v1/auth/register",
+                            json={
+                                "name": "Attacker",
+                                "email": f"__attacker_{attempted_role}__@example.com",
+                                "password": "AttackPassword#2026",
+                                "role": attempted_role,
+                            },
+                        )
+                        assert escalate_res.status_code == 422
+                        assert (
+                            session.execute(
+                                select(User).where(User.email == f"__attacker_{attempted_role}__@example.com")
+                            ).scalar_one_or_none()
+                            is None
+                        )
+
+                    # 4. Weak short password -> 422
+                    weak_res = client.post(
+                        "/api/v1/auth/register",
+                        json={
+                            "name": "Weak Pass",
+                            "email": "__weak__@example.com",
+                            "password": "short",
+                        },
+                    )
+                    assert weak_res.status_code == 422
+            finally:
+                app.dependency_overrides.clear()
+        finally:
+            reset_rate_limits()
+            tx.rollback()
+
+
+def test_auth_login_and_registration_abuse_rate_limiting() -> None:
+    """Excessive failed logins and rapid registration bursts return HTTP 429 with Retry-After."""
+    reset_rate_limits()
+    with engine.connect() as conn:
+        tx = conn.begin()
+        try:
+            session = Session(bind=conn, join_transaction_mode="create_savepoint")
+            user = User(
+                name="Rate Limit Target",
+                email="__ratelimit_target__@example.com",
+                password_hash=hash_password("CorrectPass#123"),
+                role="user",
+                is_active=True,
+            )
+            session.add(user)
+            session.flush()
+
+            def _override_get_db():
+                yield session
+
+            app.dependency_overrides[get_db] = _override_get_db
+            try:
+                with TestClient(app) as client:
+                    # 1. Exhaust per-(IP, email) failed login threshold -> 401 then 429
+                    for _ in range(LOGIN_FAILURE_MAX_ATTEMPTS):
+                        bad = client.post(
+                            "/api/v1/auth/login",
+                            json={"email": user.email, "password": "WrongPassword!"},
+                        )
+                        assert bad.status_code == 401
+
+                    throttled_login = client.post(
+                        "/api/v1/auth/login",
+                        json={"email": user.email, "password": "CorrectPass#123"},
+                    )
+                    assert throttled_login.status_code == 429
+                    assert "retry-after" in {k.lower(): v for k, v in throttled_login.headers.items()}
+
+                    # 2. Exhaust per-IP registration burst threshold -> 429
+                    reset_rate_limits()
+                    for idx in range(REGISTER_IP_MAX_ATTEMPTS):
+                        res = client.post(
+                            "/api/v1/auth/register",
+                            json={
+                                "name": f"Burst User {idx}",
+                                "email": f"__burst_{idx}__@example.com",
+                                "password": "ValidPassword#123",
+                            },
+                        )
+                        assert res.status_code == 201
+
+                    throttled_reg = client.post(
+                        "/api/v1/auth/register",
+                        json={
+                            "name": "Burst Overflow",
+                            "email": "__burst_overflow__@example.com",
+                            "password": "ValidPassword#123",
+                        },
+                    )
+                    assert throttled_reg.status_code == 429
+                    assert "retry-after" in {k.lower(): v for k, v in throttled_reg.headers.items()}
+            finally:
+                app.dependency_overrides.clear()
+        finally:
+            reset_rate_limits()
+            tx.rollback()
+
+
+def test_security_headers_and_cors_wildcard_rejection() -> None:
+    """Verify HTTP security headers, no-store on auth routes, and rejection of wildcard CORS with credentials."""
+    with pytest.raises(ValidationError):
+        Settings(
+            DATABASE_URL="postgresql+psycopg://u:p@localhost:5432/db",
+            JWT_SECRET_KEY="A_very_strong_random_secret_key_for_unit_testing_only_123456",
+            CORS_ORIGINS="*",
+        )
+
+    with engine.connect() as conn:
+        tx = conn.begin()
+        try:
+            session = Session(bind=conn, join_transaction_mode="create_savepoint")
+
+            def _override_get_db():
+                yield session
+
+            app.dependency_overrides[get_db] = _override_get_db
+            try:
+                with TestClient(app) as client:
+                    res = client.get("/api/v1/auth/me")
+                    lower_headers = {k.lower(): v for k, v in res.headers.items()}
+                    assert lower_headers.get("x-content-type-options") == "nosniff"
+                    assert lower_headers.get("x-frame-options") == "DENY"
+                    assert lower_headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+                    assert "no-store" in lower_headers.get("cache-control", "")
             finally:
                 app.dependency_overrides.clear()
         finally:

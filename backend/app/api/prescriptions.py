@@ -1,11 +1,16 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.api.medicines import _serialize_summary
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.rate_limit import (
+    check_and_record_ocr_rematch_rate_limit,
+    check_and_record_ocr_upload_rate_limit,
+    get_client_ip,
+)
 from app.schemas.prescription import (
     ExtractedMedicineCandidateResponse,
     MatchedMedicineEntryResponse,
@@ -104,10 +109,12 @@ async def _read_bounded_upload(upload: UploadFile, max_bytes: int) -> bytes:
 
 @router.post("/upload", response_model=PrescriptionUploadResponse)
 async def upload_prescription(
+    request: Request,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ) -> PrescriptionUploadResponse:
     """Upload a prescription image or PDF, run Tesseract OCR, and match against PostgreSQL."""
+    check_and_record_ocr_upload_rate_limit(get_client_ip(request))
     settings = get_settings()
     filename = file.filename or "prescription"
     try:
@@ -145,9 +152,11 @@ async def upload_prescription(
 @router.post("/match", response_model=PrescriptionMatchResponse)
 def rematch_medicine_names(
     body: PrescriptionMatchRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ) -> PrescriptionMatchResponse:
     """Re-match user-corrected or manually entered medicine names against PostgreSQL."""
+    check_and_record_ocr_rematch_rate_limit(get_client_ip(request))
     cleaned_names = [" ".join(name.split()) for name in body.names if name and name.strip()]
     if not cleaned_names:
         raise HTTPException(

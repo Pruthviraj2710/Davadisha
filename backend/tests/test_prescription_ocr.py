@@ -169,3 +169,38 @@ def test_prescription_pdf_ocr_and_manual_rematch() -> None:
         assert any("dolo 650" in m["medicine"]["brand_name"].lower() for m in rematch["matched_medicines"])
         assert len(rematch["unmatched_names"]) == 1
         assert rematch["unmatched_names"][0]["extracted_name"] == "NonExistentFakeDrug 999mg"
+
+
+def test_prescription_ocr_pixel_limit_and_rate_limit(monkeypatch) -> None:
+    """Enforce decompression pixel limits and IP rate limiting on OCR endpoints."""
+    from app.core.rate_limit import OCR_UPLOAD_IP_MAX_ATTEMPTS, reset_rate_limits
+    from app.services import prescription_ocr
+
+    reset_rate_limits()
+    try:
+        tiny_png = _render_prescription_png(["Rx", "1. Tab. Dolo 650"])
+        with TestClient(app) as client:
+            monkeypatch.setattr(prescription_ocr, "MAX_OCR_IMAGE_PIXELS", 100)
+            over_pixels = client.post(
+                "/api/v1/prescriptions/upload",
+                files={"file": ("huge.png", tiny_png, "image/png")},
+            )
+            assert over_pixels.status_code == 413
+
+            monkeypatch.setattr(prescription_ocr, "MAX_OCR_IMAGE_PIXELS", 25_000_000)
+            reset_rate_limits()
+            for _ in range(OCR_UPLOAD_IP_MAX_ATTEMPTS):
+                r = client.post(
+                    "/api/v1/prescriptions/upload",
+                    files={"file": ("empty.png", b"", "image/png")},
+                )
+                assert r.status_code == 400
+
+            throttled = client.post(
+                "/api/v1/prescriptions/upload",
+                files={"file": ("empty.png", b"", "image/png")},
+            )
+            assert throttled.status_code == 429
+            assert "retry-after" in {k.lower(): v for k, v in throttled.headers.items()}
+    finally:
+        reset_rate_limits()
