@@ -1,7 +1,12 @@
-export { getIntlLocale, LanguageProvider, translate, type TranslationVars, useLanguage } from "@/i18n/LanguageContext";
+export {
+  getIntlLocale,
+  LanguageProvider,
+  loadLocaleDictionary,
+  translate,
+  type TranslationVars,
+  useLanguage,
+} from "@/i18n/LanguageContext";
 export { en, type TranslationDictionary, type TranslationKey } from "@/i18n/en";
-export { hi } from "@/i18n/hi";
-export { mr } from "@/i18n/mr";
 export {
   DEFAULT_LOCALE,
   isSupportedLocale,

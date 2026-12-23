@@ -76,31 +76,26 @@ export function ConfirmActionDialog({
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/45"
+      className="w-[min(94vw,28rem)] rounded-lg border border-[#D5E0DA] bg-white p-0 text-[#172F27] shadow-2xl backdrop:bg-[#172F27]/45"
     >
-      <div className="space-y-4 p-6">
+      <div className="space-y-4 p-5 sm:p-6">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-800">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E3C8AE] bg-[#FBF4EC] text-[#8A4B12]">
             <AlertTriangle className="h-5 w-5" aria-hidden="true" />
           </span>
-          <div className="space-y-1">
-            <h1 id={titleId} className="text-lg font-semibold text-slate-900">
+          <div className="min-w-0 space-y-1">
+            <h1 id={titleId} className="text-lg font-semibold text-[#172F27]">
               {title}
             </h1>
-            <p className="text-sm leading-relaxed text-slate-600">{description}</p>
+            <p className="text-sm leading-relaxed text-[#485D55]">{description}</p>
           </div>
         </div>
 
-        <div className="flex flex-wrap justify-end gap-2.5 pt-2">
+        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
           <Button type="button" variant="outline" autoFocus onClick={onCancel} disabled={busy}>
             {t("common.cancel")}
           </Button>
-          <Button
-            type="button"
-            variant={confirmVariant}
-            onClick={onConfirm}
-            disabled={busy}
-          >
+          <Button type="button" variant={confirmVariant} onClick={onConfirm} disabled={busy}>
             {busy ? t("common.processing") : confirmLabel ?? t("common.confirm")}
           </Button>
         </div>
@@ -296,21 +291,25 @@ export function MedicineFormDialog({
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/45"
+      className="w-[min(94vw,42rem)] rounded-lg border border-[#D5E0DA] bg-white p-0 text-[#172F27] shadow-2xl backdrop:bg-[#172F27]/45"
     >
-      <form onSubmit={handleSubmit} className="max-h-[90vh] overflow-y-auto p-6">
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
-          <div>
-            <h1 id={titleId} className="text-lg font-bold text-slate-900">
+      <form onSubmit={handleSubmit} noValidate className="max-h-[90vh] overflow-y-auto p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-4 border-b border-[#D5E0DA] pb-4">
+          <div className="min-w-0">
+            <h1 id={titleId} className="text-lg font-bold text-[#172F27]">
               {mode === "create"
                 ? t("adminDialogs.addMedicineTitle")
                 : t("adminDialogs.editMedicineTitle", { id: initialMedicine?.id ?? "" })}
             </h1>
-            <p className="mt-0.5 text-xs text-slate-600">
-              {t("adminDialogs.medicineSubtitle")}
-            </p>
+            <p className="mt-0.5 text-xs text-[#485D55]">{t("adminDialogs.medicineSubtitle")}</p>
           </div>
-          <Button type="button" variant="ghost" size="sm" onClick={onClose} aria-label={t("adminDialogs.closeMedicineDialogAria")}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onClose}
+            aria-label={t("adminDialogs.closeMedicineDialogAria")}
+          >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
@@ -325,7 +324,7 @@ export function MedicineFormDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
-              <label htmlFor="admin-brand-name" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="admin-brand-name" className="block text-xs font-medium text-[#485D55]">
                 {t("adminDialogs.brandNameLabel")} <span aria-hidden="true">*</span>
               </label>
               <Input
@@ -341,7 +340,7 @@ export function MedicineFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="admin-category" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="admin-category" className="block text-xs font-medium text-[#485D55]">
                 {t("adminDialogs.categoryLabel")}
               </label>
               <select
@@ -351,7 +350,7 @@ export function MedicineFormDialog({
                   setCategory(e.target.value as MedicineCategory);
                   setConfirmStep(false);
                 }}
-                className="flex min-h-[44px] w-full rounded-lg border border-input bg-white px-3 py-2 text-sm text-slate-900"
+                className="flex min-h-[48px] w-full rounded-lg border border-[#6E857D] bg-white px-3 py-2 text-sm text-[#172F27]"
               >
                 <option value="branded">{t("category.branded")}</option>
                 <option value="generic">{t("category.generic")}</option>
@@ -360,7 +359,7 @@ export function MedicineFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="admin-ja-code" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="admin-ja-code" className="block text-xs font-medium text-[#485D55]">
                 {t("adminDialogs.jaCodeLabel")}
               </label>
               <Input
@@ -375,7 +374,7 @@ export function MedicineFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="admin-mfg" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="admin-mfg" className="block text-xs font-medium text-[#485D55]">
                 {t("adminDialogs.mfgLabel")}
               </label>
               <Input
@@ -390,7 +389,7 @@ export function MedicineFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="admin-dosage-form" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="admin-dosage-form" className="block text-xs font-medium text-[#485D55]">
                 {t("adminDialogs.dosageFormLabel")}
               </label>
               <Input
@@ -405,7 +404,7 @@ export function MedicineFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="admin-route" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="admin-route" className="block text-xs font-medium text-[#485D55]">
                 {t("adminDialogs.routeLabel")}
               </label>
               <Input
@@ -421,7 +420,7 @@ export function MedicineFormDialog({
 
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
-                <label htmlFor="admin-pack-size" className="block text-xs font-medium text-slate-700">
+                <label htmlFor="admin-pack-size" className="block text-xs font-medium text-[#485D55]">
                   {t("adminDialogs.packSizeLabel")}
                 </label>
                 <Input
@@ -437,7 +436,7 @@ export function MedicineFormDialog({
                 />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="admin-pack-unit" className="block text-xs font-medium text-slate-700">
+                <label htmlFor="admin-pack-unit" className="block text-xs font-medium text-[#485D55]">
                   {t("adminDialogs.packUnitLabel")}
                 </label>
                 <Input
@@ -453,7 +452,7 @@ export function MedicineFormDialog({
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
-              <label htmlFor="admin-pack-label" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="admin-pack-label" className="block text-xs font-medium text-[#485D55]">
                 {t("adminDialogs.packLabelField")}
               </label>
               <Input
@@ -468,7 +467,7 @@ export function MedicineFormDialog({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 pt-1">
+          <div className="flex items-center gap-2.5 pt-1">
             <input
               id="admin-discontinued"
               type="checkbox"
@@ -477,16 +476,18 @@ export function MedicineFormDialog({
                 setIsDiscontinued(e.target.checked);
                 setConfirmStep(false);
               }}
-              className="h-4 w-4 rounded border-slate-300 accent-emerald-700"
+              className="h-4 w-4 rounded border-[#6E857D] accent-[#145C46]"
             />
-            <label htmlFor="admin-discontinued" className="text-xs font-medium text-slate-700">
+            <label htmlFor="admin-discontinued" className="text-xs font-medium text-[#172F27]">
               {t("adminDialogs.discontinuedCheckbox")}
             </label>
           </div>
 
           {/* Active Ingredients */}
-          <fieldset className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-            <legend className="px-1 text-xs font-semibold text-slate-800">{t("adminDialogs.ingredientsLegend")}</legend>
+          <fieldset className="space-y-3 rounded-lg border border-[#D5E0DA] bg-[#F6F8F5] p-4">
+            <legend className="px-1 text-xs font-semibold text-[#172F27]">
+              {t("adminDialogs.ingredientsLegend")}
+            </legend>
             {ingredients.map((row, idx) => (
               <div key={row.key} className="grid gap-2 sm:grid-cols-[1fr_160px_auto] sm:items-center">
                 <Input
@@ -520,12 +521,14 @@ export function MedicineFormDialog({
                   aria-label={t("adminDialogs.removeIngredientAria", { index: idx + 1 })}
                   onClick={() => {
                     setIngredients((prev) =>
-                      prev.length > 1 ? prev.filter((_, i) => i !== idx) : [{ key: "row-0", ingredient_name: "", raw_strength_text: "" }]
+                      prev.length > 1
+                        ? prev.filter((_, i) => i !== idx)
+                        : [{ key: "row-0", ingredient_name: "", raw_strength_text: "" }]
                     );
                     setConfirmStep(false);
                   }}
                 >
-                  <Trash2 className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                  <Trash2 className="h-4 w-4 text-[#485D55]" aria-hidden="true" />
                 </Button>
               </div>
             ))}
@@ -541,15 +544,17 @@ export function MedicineFormDialog({
                 setConfirmStep(false);
               }}
             >
-              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              {t("adminDialogs.addIngredient")}
+              <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{t("adminDialogs.addIngredient")}</span>
             </Button>
           </fieldset>
 
           {mode === "create" && (
-            <fieldset className="space-y-3 rounded-xl border border-slate-200 p-4">
-              <legend className="px-1 text-xs font-semibold text-slate-800">{t("adminDialogs.initialPriceLegend")}</legend>
-              <div className="flex items-center gap-2">
+            <fieldset className="space-y-3 rounded-lg border border-[#D5E0DA] p-4">
+              <legend className="px-1 text-xs font-semibold text-[#172F27]">
+                {t("adminDialogs.initialPriceLegend")}
+              </legend>
+              <div className="flex items-start gap-2.5">
                 <input
                   id="admin-add-initial-price"
                   type="checkbox"
@@ -558,16 +563,16 @@ export function MedicineFormDialog({
                     setIncludeInitialPrice(e.target.checked);
                     setConfirmStep(false);
                   }}
-                  className="h-4 w-4 rounded border-slate-300 accent-emerald-700"
+                  className="mt-0.5 h-4 w-4 rounded border-[#6E857D] accent-[#145C46]"
                 />
-                <label htmlFor="admin-add-initial-price" className="text-xs font-medium text-slate-700">
+                <label htmlFor="admin-add-initial-price" className="text-xs font-medium text-[#172F27]">
                   {t("adminDialogs.includeInitialPriceCheckbox")}
                 </label>
               </div>
               {includeInitialPrice && (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <label htmlFor="admin-init-mrp" className="block text-xs font-medium text-slate-700">
+                    <label htmlFor="admin-init-mrp" className="block text-xs font-medium text-[#485D55]">
                       {t("adminDialogs.initialMrpLabel")}
                     </label>
                     <Input
@@ -582,7 +587,7 @@ export function MedicineFormDialog({
                     />
                   </div>
                   <div className="space-y-1">
-                    <label htmlFor="admin-init-source" className="block text-xs font-medium text-slate-700">
+                    <label htmlFor="admin-init-source" className="block text-xs font-medium text-[#485D55]">
                       {t("adminDialogs.initialSourceLabel")}
                     </label>
                     <Input
@@ -611,7 +616,7 @@ export function MedicineFormDialog({
             </Alert>
           )}
 
-          <div className="flex flex-wrap justify-end gap-2.5 border-t border-slate-200 pt-4">
+          <div className="flex flex-col-reverse gap-2 border-t border-[#D5E0DA] pt-4 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
               {t("common.cancel")}
             </Button>
@@ -619,12 +624,12 @@ export function MedicineFormDialog({
               {submitting
                 ? t("common.saving")
                 : confirmStep
-                ? mode === "create"
-                  ? t("adminDialogs.confirmCreate")
-                  : t("adminDialogs.confirmSaveChanges")
-                : mode === "create"
-                ? t("adminDialogs.reviewCreate")
-                : t("adminDialogs.reviewChanges")}
+                  ? mode === "create"
+                    ? t("adminDialogs.confirmCreate")
+                    : t("adminDialogs.confirmSaveChanges")
+                  : mode === "create"
+                    ? t("adminDialogs.reviewCreate")
+                    : t("adminDialogs.reviewChanges")}
             </Button>
           </div>
         </div>
@@ -674,7 +679,9 @@ export function PriceUpdateDialog({
     setSourceUrl(cp?.source_url ?? "");
     setSourceReference(cp?.source_reference ?? "");
     // Never default a price update to verified automatically — require explicit admin choice.
-    setVerificationStatus(cp?.verified ? "verified" : (cp?.verification_status as VerificationStatus) || "pending_review");
+    setVerificationStatus(
+      cp?.verified ? "verified" : (cp?.verification_status as VerificationStatus) || "pending_review"
+    );
     setMarkVerified(false);
     setEffectiveDate(new Date().toISOString().slice(0, 10));
   }, [open, medicine]);
@@ -742,29 +749,35 @@ export function PriceUpdateDialog({
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/45"
+      className="w-[min(94vw,36rem)] rounded-lg border border-[#D5E0DA] bg-white p-0 text-[#172F27] shadow-2xl backdrop:bg-[#172F27]/45"
     >
-      <form onSubmit={handleSubmit} className="max-h-[90vh] overflow-y-auto p-6">
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
-          <div>
-            <h1 id={titleId} className="text-lg font-bold text-slate-900">
+      <form onSubmit={handleSubmit} noValidate className="max-h-[90vh] overflow-y-auto p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-4 border-b border-[#D5E0DA] pb-4">
+          <div className="min-w-0">
+            <h1 id={titleId} className="text-lg font-bold text-[#172F27]">
               {t("adminDialogs.priceDialogTitle")}
             </h1>
-            <p className="mt-0.5 text-xs text-slate-600">
+            <p className="mt-0.5 break-words text-xs text-[#485D55]">
               {medicine?.brand_name} (ID #{medicine?.id})
             </p>
           </div>
-          <Button type="button" variant="ghost" size="sm" onClick={onClose} aria-label={t("adminDialogs.closePriceDialogAria")}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onClose}
+            aria-label={t("adminDialogs.closePriceDialogAria")}
+          >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
 
         <div className="mt-4 space-y-4">
           {medicine?.current_price && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D5E0DA] bg-[#F6F8F5] px-3.5 py-2.5 text-xs">
               <div>
-                <span className="font-semibold text-slate-700">{t("adminDialogs.currentPriceLabel")} </span>
-                <span className="tabular-nums text-slate-900">
+                <span className="font-semibold text-[#172F27]">{t("adminDialogs.currentPriceLabel")} </span>
+                <span className="tabular-nums text-[#172F27]">
                   {formatLocalizedCurrency(
                     medicine.current_price.selling_price ?? medicine.current_price.mrp,
                     medicine.current_price.currency,
@@ -772,7 +785,7 @@ export function PriceUpdateDialog({
                     t("common.unavailable")
                   )}
                 </span>{" "}
-                <span className="text-slate-500">({medicine.current_price.source})</span>
+                <span className="text-[#485D55]">({medicine.current_price.source})</span>
               </div>
               <div className="flex items-center gap-2">
                 {medicine.current_price.verified ? (
@@ -786,7 +799,7 @@ export function PriceUpdateDialog({
                     )}
                   </Badge>
                 )}
-                <span className="text-slate-500">
+                <span className="text-[#485D55]">
                   {formatLocalizedDate(medicine.current_price.last_updated, intlLocale, t("common.dateUnavailable"))}
                 </span>
               </div>
@@ -802,7 +815,7 @@ export function PriceUpdateDialog({
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1">
-              <label htmlFor="price-mrp" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="price-mrp" className="block text-xs font-medium text-[#485D55]">
                 {t("adminDialogs.mrpLabel")}
               </label>
               <Input
@@ -818,7 +831,7 @@ export function PriceUpdateDialog({
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="price-selling" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="price-selling" className="block text-xs font-medium text-[#485D55]">
                 {t("adminDialogs.sellingPriceLabel")}
               </label>
               <Input
@@ -834,7 +847,7 @@ export function PriceUpdateDialog({
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="price-date" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="price-date" className="block text-xs font-medium text-[#485D55]">
                 {t("adminDialogs.effectiveDateLabel")}
               </label>
               <Input
@@ -851,7 +864,7 @@ export function PriceUpdateDialog({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <label htmlFor="price-source" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="price-source" className="block text-xs font-medium text-[#485D55]">
                 {t("adminDialogs.priceSourceLabel")} <span aria-hidden="true">*</span>
               </label>
               <Input
@@ -867,7 +880,7 @@ export function PriceUpdateDialog({
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="price-status" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="price-status" className="block text-xs font-medium text-[#485D55]">
                 {t("adminDialogs.verificationStatusLabel")}
               </label>
               <select
@@ -879,7 +892,7 @@ export function PriceUpdateDialog({
                   if (nextStatus !== "verified") setMarkVerified(false);
                   setConfirmStep(false);
                 }}
-                className="flex min-h-[44px] w-full rounded-lg border border-input bg-white px-3 py-2 text-sm text-slate-900"
+                className="flex min-h-[48px] w-full rounded-lg border border-[#6E857D] bg-white px-3 py-2 text-sm text-[#172F27]"
               >
                 <option value="pending_review">{t("verification.pending_review")}</option>
                 <option value="unverified">{t("verification.unverified")}</option>
@@ -889,7 +902,7 @@ export function PriceUpdateDialog({
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="price-source-url" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="price-source-url" className="block text-xs font-medium text-[#485D55]">
                 {t("adminDialogs.sourceUrlLabel")}
               </label>
               <Input
@@ -904,7 +917,7 @@ export function PriceUpdateDialog({
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="price-source-ref" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="price-source-ref" className="block text-xs font-medium text-[#485D55]">
                 {t("adminDialogs.sourceRefLabel")}
               </label>
               <Input
@@ -920,7 +933,7 @@ export function PriceUpdateDialog({
           </div>
 
           {verificationStatus === "verified" && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
+            <div className="rounded-lg border border-[#B8CEC2] bg-[#EAF2ED] p-3.5">
               <div className="flex items-start gap-2.5">
                 <input
                   id="price-explicit-verify"
@@ -930,11 +943,11 @@ export function PriceUpdateDialog({
                     setMarkVerified(e.target.checked);
                     setConfirmStep(false);
                   }}
-                  className="mt-0.5 h-4 w-4 rounded border-emerald-400 accent-emerald-700"
+                  className="mt-0.5 h-4 w-4 rounded border-[#6E857D] accent-[#145C46]"
                 />
-                <label htmlFor="price-explicit-verify" className="text-xs font-medium leading-relaxed text-emerald-950">
-                  <span className="inline-flex items-center gap-1 font-semibold">
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                <label htmlFor="price-explicit-verify" className="text-xs font-medium leading-relaxed text-[#172F27]">
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#145C46]">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     {t("adminDialogs.explicitVerifyLead")}
                   </span>{" "}
                   {t("adminDialogs.explicitVerifyBody")}
@@ -946,13 +959,11 @@ export function PriceUpdateDialog({
           {confirmStep && (
             <Alert variant="warning">
               <AlertTitle>{t("adminDialogs.confirmPriceTitle")}</AlertTitle>
-              <AlertDescription>
-                {t("adminDialogs.confirmPriceDesc")}
-              </AlertDescription>
+              <AlertDescription>{t("adminDialogs.confirmPriceDesc")}</AlertDescription>
             </Alert>
           )}
 
-          <div className="flex flex-wrap justify-end gap-2.5 border-t border-slate-200 pt-4">
+          <div className="flex flex-col-reverse gap-2 border-t border-[#D5E0DA] pt-4 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
               {t("common.cancel")}
             </Button>
@@ -960,8 +971,8 @@ export function PriceUpdateDialog({
               {submitting
                 ? t("common.saving")
                 : confirmStep
-                ? t("adminDialogs.confirmUpdatePrice")
-                : t("adminDialogs.reviewPriceUpdate")}
+                  ? t("adminDialogs.confirmUpdatePrice")
+                  : t("adminDialogs.reviewPriceUpdate")}
             </Button>
           </div>
         </div>

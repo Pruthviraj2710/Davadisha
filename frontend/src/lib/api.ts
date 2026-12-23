@@ -134,8 +134,21 @@ export function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return requestJson<HealthResponse>("/health", signal);
 }
 
-export function fetchPopularCategories(signal?: AbortSignal): Promise<{ categories: PopularCategoryItem[] }> {
-  return requestJson<{ categories: PopularCategoryItem[] }>("/medicines/categories", signal);
+const CATEGORIES_CACHE_TTL_MS = 120_000;
+let cachedPopularCategories: { categories: PopularCategoryItem[] } | null = null;
+let cachedPopularCategoriesExpiresAt = 0;
+
+export async function fetchPopularCategories(
+  signal?: AbortSignal,
+  forceRefresh = false
+): Promise<{ categories: PopularCategoryItem[] }> {
+  if (!forceRefresh && cachedPopularCategories && Date.now() < cachedPopularCategoriesExpiresAt) {
+    return cachedPopularCategories;
+  }
+  const result = await requestJson<{ categories: PopularCategoryItem[] }>("/medicines/categories", signal);
+  cachedPopularCategories = result;
+  cachedPopularCategoriesExpiresAt = Date.now() + CATEGORIES_CACHE_TTL_MS;
+  return result;
 }
 
 export interface SearchMedicinesParams {
@@ -318,6 +331,7 @@ export interface SavingsDashboardFilters {
 
 export function fetchSavingsDashboard(
   filters: SavingsDashboardFilters = {},
+  token: string,
   signal?: AbortSignal
 ): Promise<SavingsDashboardResponse> {
   const search = new URLSearchParams();
@@ -337,49 +351,21 @@ export function fetchSavingsDashboard(
     search.set("limit", String(filters.limit));
   }
   const qs = search.toString();
-  return requestJson<SavingsDashboardResponse>(`/savings/dashboard${qs ? `?${qs}` : ""}`, signal);
+  return authorizedJsonRequest<SavingsDashboardResponse>(`/savings/dashboard${qs ? `?${qs}` : ""}`, token, { signal });
 }
 
 export async function recordMedicineComparison(
   referenceMedicineId: number,
-  alternativeMedicineId: number
+  alternativeMedicineId: number,
+  token: string
 ): Promise<SavedComparisonRecord> {
-  const url = `${API_CONFIG.apiRoot}/savings/comparisons`;
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        reference_medicine_id: referenceMedicineId,
-        alternative_medicine_id: alternativeMedicineId,
-      }),
-    });
-  } catch {
-    throw new ApiError(
-      `Unable to reach the backend API at ${API_CONFIG.baseUrl}. Verify the FastAPI server is running.`,
-      0,
-      url
-    );
-  }
-
-  if (!response.ok) {
-    let detail = response.statusText || "Failed to save comparison record.";
-    try {
-      const body = (await response.json()) as { detail?: string };
-      if (body?.detail) {
-        detail = body.detail;
-      }
-    } catch {
-      // Ignore non-JSON body
-    }
-    throw new ApiError(detail, response.status, url);
-  }
-
-  return (await response.json()) as SavedComparisonRecord;
+  return authorizedJsonRequest<SavedComparisonRecord>("/savings/comparisons", token, {
+    method: "POST",
+    body: {
+      reference_medicine_id: referenceMedicineId,
+      alternative_medicine_id: alternativeMedicineId,
+    },
+  });
 }
 
 async function parseErrorDetail(response: Response, fallback: string): Promise<string> {
@@ -445,7 +431,7 @@ async function authorizedJsonRequest<T>(
   return (await response.json()) as T;
 }
 
-export async function loginAdmin(email: string, password: string): Promise<LoginTokenResponse> {
+export async function loginAccount(email: string, password: string): Promise<LoginTokenResponse> {
   const url = `${API_CONFIG.apiRoot}/auth/login`;
   let response: Response;
   try {
@@ -472,6 +458,40 @@ export async function loginAdmin(email: string, password: string): Promise<Login
 
   return (await response.json()) as LoginTokenResponse;
 }
+
+export async function registerAccount(
+  name: string,
+  email: string,
+  password: string
+): Promise<LoginTokenResponse> {
+  const url = `${API_CONFIG.apiRoot}/auth/register`;
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ name, email, password }),
+    });
+  } catch {
+    throw new ApiError(
+      `Unable to reach the backend API at ${API_CONFIG.baseUrl}. Verify the FastAPI server is running.`,
+      0,
+      url
+    );
+  }
+
+  if (!response.ok) {
+    const detail = await parseErrorDetail(response, "Registration failed.");
+    throw new ApiError(detail, response.status, url);
+  }
+
+  return (await response.json()) as LoginTokenResponse;
+}
+
+export const loginAdmin = loginAccount;
 
 export function fetchCurrentAuthUser(token: string, signal?: AbortSignal): Promise<AuthUser> {
   return authorizedJsonRequest<AuthUser>("/auth/me", token, { signal });

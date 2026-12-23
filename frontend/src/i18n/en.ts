@@ -40,6 +40,7 @@ export const en = {
   "common.professionalReviewRequired": "Professional review required",
   "common.original": "Original",
   "common.alternative": "Alternative",
+  "common.opensNewTabSr": "(opens in a new tab)",
 
   // Medicine categories & equivalence classifications
   "category.all": "All Sources",
@@ -78,23 +79,37 @@ export const en = {
   "nav.apiOffline": "Backend API Unavailable",
   "nav.apiChecking": "Checking API...",
   "nav.home": "Home",
-  "nav.searchMedicines": "Search Medicines",
-  "nav.prescriptionOcr": "Prescription OCR",
-  "nav.savingsDashboard": "Savings Dashboard",
+  "nav.searchMedicines": "Medicines",
+  "nav.prescriptionOcr": "Prescription",
+  "nav.savingsDashboard": "Savings",
+  "nav.pharmacies": "Pharmacies",
+  "nav.schemes": "Schemes",
   "nav.admin": "Admin",
+  "nav.signIn": "Sign In",
+  "nav.account": "Account",
+  "nav.accountMenu": "Account menu for {{name}}",
+  "nav.signedInAs": "Signed in as",
+  "nav.roleAdmin": "Administrator",
+  "nav.roleUser": "User Account",
+  "nav.adminDashboard": "Admin Dashboard",
+  "nav.signOut": "Sign Out",
 
   "footer.tagline": "DavaDisha — Transparent, evidence-backed medicine composition and price discovery.",
+  "footer.exploreHeading": "Navigate",
+  "footer.safetyHeading": "Clinical & Privacy Standard",
+  "footer.privacyNote": "No Aadhaar numbers, personal profiles, or location history stored.",
   "footer.clinicalNoticeLabel": "Clinical Notice:",
   "footer.clinicalNotice":
     "Informational comparison only; exact-composition equivalents and therapeutic alternatives should be dispensed or substituted with a qualified doctor or registered pharmacist.",
 
   // Search bar & status states
-  "searchBar.defaultLabel": "Search medicine by brand name, salt composition, or PMBI code",
+  "searchBar.defaultLabel": "Search by medicine brand, active salt, or Jan Aushadhi code",
   "searchBar.defaultPlaceholder": "Search e.g. Dolo 650, Paracetamol, Augmentin 625...",
-  "searchBar.defaultButton": "Search Medicines",
-  "searchBar.helpText": "Matches against real imported catalog brands, active ingredients, and Jan Aushadhi codes.",
+  "searchBar.defaultButton": "Search",
+  "searchBar.helpText": "Compares real medicine brands, active ingredients, and Jan Aushadhi options.",
   "searchBar.emptyValidation": "Enter a medicine brand name, active ingredient, or PMBI code.",
   "searchBar.suggestionsAria": "Medicine suggestions",
+  "searchBar.matchingMedicines": "Matching Medicines",
   "searchBar.loadingSuggestions": "Finding matching medicines...",
   "searchBar.noSuggestionsTitle": "No close brand or ingredient matches yet.",
   "searchBar.didYouMean": "Did you mean:",
@@ -115,11 +130,18 @@ export const en = {
   "status.notFoundError":
     "The requested item was not found in the PostgreSQL database (HTTP 404). Verify the medicine ID or search query.",
   "status.apiUnreachable": "Unable to reach the backend API at {{baseUrl}}. Verify the FastAPI server is running.",
+  "status.chunkLoadTitle": "Unable to load this page section",
+  "status.chunkLoadDesc":
+    "A page resource could not be loaded. Check your connection or reload to fetch the latest version.",
+  "status.reloadPage": "Reload page",
 
-  // Preview dialog (unused / reserved modal)
-  "previewDialog.title": "Prescription OCR Preview (Milestone 4)",
+  // Prescription Upload Dialog
+  "previewDialog.title": "Upload a Prescription",
+  "previewDialog.subtitle": "Extract medicine names for manual review and catalog matching",
   "previewDialog.description":
-    "Server-side OCR extraction and candidate matching will be implemented in Milestone 4. Use medicine search now to inspect real brand and generic prices from PostgreSQL.",
+    "Upload a prescription photo or PDF for in-memory OCR extraction and review candidate matches against PostgreSQL records.",
+  "previewDialog.formatsBadge": "Supported: PNG, JPG, WEBP, TIFF, BMP, PDF (max 10 MB, 10 pages)",
+  "previewDialog.openUploadCta": "Open Prescription Uploader",
   "previewDialog.closeAria": "Close prescription dialog",
   "previewDialog.noteTitle": "Important Safety Note",
   "previewDialog.noteBody":
@@ -128,34 +150,43 @@ export const en = {
 
   // Home Page
   "home.pageTitle": "DavaDisha — Affordable Medicine Discovery",
-  "home.heroBadge": "Composition-verified generic & Jan Aushadhi discovery",
-  "home.heroTitle": "Find exact-composition affordable medicine alternatives with clarity.",
+  "home.heroBadge": "Composition-verified generic & Jan Aushadhi comparison",
+  "home.heroTitle": "Compare branded and generic medicines clearly.",
   "home.heroSubtitle":
-    "Search branded or generic medicines to verify active ingredients, strengths, dosage forms, and real unit-price comparisons against Jan Aushadhi and generic catalogs.",
-  "home.ocrTitle": "Have a doctor's prescription?",
+    "Check active ingredients, strengths, dosage forms, and listed catalog prices, including Jan Aushadhi options.",
+  "home.accessHeading": "Pharmacies & Public Schemes",
+  "home.pharmacyBandTitle": "Nearby Pharmacy & Kendra Finder",
+  "home.pharmacyBandDesc":
+    "Search by city, locality, PIN code, or optional browser location to open map results and the official PMBI Kendra locator.",
+  "home.pharmacyBandCta": "Open Pharmacy Finder",
+  "home.schemesBandTitle": "Government Healthcare Schemes",
+  "home.schemesBandDesc":
+    "Reference guide to PMBJP Jan Aushadhi Kendras and Ayushman Bharat PM-JAY, with links to official portals.",
+  "home.schemesBandCta": "Explore Public Schemes",
+  "home.ocrTitle": "Have a prescription?",
   "home.ocrSubtitle":
-    "Upload a prescription image or PDF to extract medicine names with Tesseract OCR and verify matches against the database.",
+    "Upload a photo or PDF to extract medicine names and check catalog matches.",
   "home.ocrButton": "Upload Prescription",
-  "home.categoriesHeading": "Popular Medicine Categories",
+  "home.categoriesHeading": "Medicine Categories",
   "home.categoriesSubheading":
-    "Browse active database categories sourced directly from the backend catalog.",
-  "home.exploreCatalog": "Explore full catalog",
-  "home.categoriesErrorTitle": "Popular categories unavailable",
+    "Browse selected active-ingredient categories with catalog record counts.",
+  "home.exploreCatalog": "Browse catalog",
+  "home.categoriesErrorTitle": "Categories unavailable",
   "home.categoriesEmpty":
-    "No medicine categories were returned by the backend catalog yet. Use the search bar above to look up any medicine by brand or active ingredient.",
-  "home.recordsCount": "{{count}} records",
+    "Category summaries are temporarily unavailable. Use the search bar above to look up any medicine by brand or active ingredient.",
+  "home.recordsCount": "{{count}} medicines",
   "home.viewMedicines": "View medicines",
   "home.howItWorksHeading": "How DavaDisha Works",
-  "home.howItWorksSubheading": "Built for clinical safety first, transparent unit pricing second.",
-  "home.step1Title": "Search Brand or Active Salt",
+  "home.howItWorksSubheading": "Check composition, listed prices, and nearby stores in three steps.",
+  "home.step1Title": "Search or upload",
   "home.step1Desc":
-    "Enter a branded medicine or generic salt name to query verified PostgreSQL catalog entries and manufacturer details.",
-  "home.step2Title": "Verify Exact Composition Match",
+    "Enter a brand name or active ingredient, or upload a prescription image or PDF.",
+  "home.step2Title": "Check composition and prices",
   "home.step2Desc":
-    "Every active ingredient, strength, compatible unit, dosage form, route, and release profile is checked deterministically before comparing prices.",
-  "home.step3Title": "Compare Unit Prices & Savings",
+    "Compare matching active ingredients, strength, dosage form, and listed per-unit prices.",
+  "home.step3Title": "Confirm with a pharmacist",
   "home.step3Desc":
-    "Compare true per-unit costs across pack sizes, inspect price verification dates and sources, and spot verified Jan Aushadhi options when available.",
+    "Save personal comparisons to your account and confirm local store stock before purchasing.",
 
   // Search Results Page
   "searchPage.pageTitleDefault": "Search Medicines | DavaDisha",
@@ -180,8 +211,13 @@ export const en = {
   "searchPage.strength": "Strength",
   "searchPage.dosageForm": "Dosage Form",
   "searchPage.pack": "Pack:",
-  "searchPage.medicineDetails": "Medicine Details",
+  "searchPage.packSizeLabel": "Pack Size",
+  "searchPage.listedPrice": "Listed Price",
+  "searchPage.mrpReference": "MRP {{price}}",
+  "searchPage.manufacturerLabel": "Manufacturer",
+  "searchPage.medicineDetails": "View Details",
   "searchPage.compareAlternatives": "Compare Alternatives",
+  "searchPage.paginationAria": "Search results pagination",
   "searchPage.didYouMeanPrompt": "Did you mean one of these spellings?",
   "searchPage.didYouMeanSafety":
     "Click a suggestion to search with preserved strength/form. Spelling similarity never implies medical equivalence.",
@@ -191,7 +227,8 @@ export const en = {
   "detailsPage.pageTitleMedicine": "{{brand}} | DavaDisha",
   "detailsPage.missingIdError": "Missing medicine ID.",
   "detailsPage.backToSearch": "Back to search",
-  "detailsPage.compareCta": "Compare Equivalents & Prices",
+  "detailsPage.compareCta": "Compare Alternatives",
+  "detailsPage.findPharmacyCta": "Find Nearby Pharmacy",
   "detailsPage.loadingHeading": "Loading medicine details",
   "detailsPage.heading": "Medicine Details",
   "detailsPage.errorTitle": "Unable to load medicine details",
@@ -199,6 +236,9 @@ export const en = {
   "detailsPage.notFoundDesc": "No medicine record matched the requested identifier in the database.",
   "detailsPage.pmbiCode": "PMBI Code: {{code}}",
   "detailsPage.manufacturer": "Manufacturer:",
+  "detailsPage.activeComposition": "Active Composition",
+  "detailsPage.listedPackPrice": "Listed Pack Price",
+  "detailsPage.currentPriceBadge": "Current",
   "detailsPage.dosageForm": "Dosage Form",
   "detailsPage.route": "Administration Route",
   "detailsPage.combinedStrength": "Combined Strength",
@@ -235,6 +275,7 @@ export const en = {
   "comparePage.pageTitleMedicine": "Compare: {{brand}} | DavaDisha",
   "comparePage.missingIdError": "Missing medicine ID.",
   "comparePage.backToDetails": "Back to medicine details",
+  "comparePage.findPharmacyCta": "Find Nearby Pharmacy",
   "comparePage.loadingHeading": "Loading equivalence and price comparison",
   "comparePage.heading": "Equivalence & Price Comparison",
   "comparePage.errorTitle": "Unable to load comparison data",
@@ -247,6 +288,11 @@ export const en = {
   "comparePage.jaFoundTitlePlural": "{{count}} Jan Aushadhi (PMBI) exact-composition matches found",
   "comparePage.jaFoundDesc":
     "Verified against imported PMBI Jan Aushadhi records with matching active ingredients, strengths, dosage form, and route.",
+  "comparePage.jaSchemeTitle": "About Pradhan Mantri Bhartiya Janaushadhi Pariyojana (PMBJP)",
+  "comparePage.jaSchemeBody":
+    "Jan Aushadhi generic medicines are supplied by PMBI under Government of India standards. Store inventory and retail availability can vary by Kendra, so verify stock locally and consult a qualified doctor or registered pharmacist before substituting any prescribed medicine.",
+  "comparePage.jaSchemeKendraLink": "Find Official Jan Aushadhi Kendra",
+  "comparePage.jaSchemeGuideLink": "View PMBJP & PM-JAY Scheme Details",
   "comparePage.jaNotFoundTitle": "No verified Jan Aushadhi record found for this exact composition",
   "comparePage.jaNotFoundDesc":
     "DavaDisha never assumes a Jan Aushadhi equivalent exists without a verified database match.",
@@ -264,13 +310,29 @@ export const en = {
   "comparePage.noExactDesc":
     "No other records in the database matched every active ingredient, strength, dosage form, route, and release characteristic.",
   "comparePage.tableCaption": "Exact composition matches and unit price comparisons for {{brand}}",
+  "comparePage.colMedicine": "Medicine",
+  "comparePage.colComposition": "Composition",
   "comparePage.colMedicineReasons": "Medicine & Matching Reasons",
   "comparePage.colPackSize": "Pack Size",
   "comparePage.colPackPrice": "Pack Price",
   "comparePage.colUnitPrice": "Unit Price",
-  "comparePage.colSavings": "Savings",
+  "comparePage.colSavings": "Estimated Savings",
+  "comparePage.colVerification": "Verification & Source",
   "comparePage.colSourceDate": "Source & Date",
-  "comparePage.colAction": "Action",
+  "comparePage.colAction": "Actions",
+  "comparePage.savePct": "Save {{pct}}",
+  "comparePage.higherPct": "Higher (+{{pct}})",
+  "comparePage.sameUnitPrice": "Same unit price (0.00%)",
+  "comparePage.higherPerUnit": "+{{price}} / unit",
+  "comparePage.higherPerRefPack": "+{{price}} per ref pack",
+  "comparePage.viewMedicineDetails": "View Details",
+  "comparePage.signInToSaveShort": "Sign in to save personal comparisons.",
+  "comparePage.clinicalNoticeTitle": "Clinical Substitution Notice",
+  "comparePage.clinicalNoticeShort":
+    "Matching active composition supports price comparison, not automatic substitution. Confirm dosage form, release profile, and stock with a doctor or registered pharmacist.",
+  "comparePage.unitBarScaleNote": "Price bars scale against the highest comparable unit price shown.",
+  "comparePage.kendraQuickLink": "Locate Jan Aushadhi Kendra",
+  "comparePage.matchingBasisLabel": "Match:",
   "comparePage.perUnit": "{{price}} / unit",
   "comparePage.perRefPack": "{{price}} per ref pack",
   "comparePage.saved": "Saved",
@@ -297,6 +359,14 @@ export const en = {
   "ocrPage.step1Title": "Upload Prescription Image or PDF",
   "ocrPage.step1Desc":
     "Accepted formats: PNG, JPG, WEBP, TIFF, BMP, or PDF (max 10 MB, up to 10 PDF pages).",
+  "ocrPage.privacyNoticeTitle": "In-Memory Processing & OCR Limitations",
+  "ocrPage.privacyNoticeBody":
+    "Uploaded prescriptions are processed in memory and never stored permanently. Handwritten or blurry lines can be misread—always inspect and edit every extracted name before comparing.",
+  "ocrPage.supportedFormatsBadge": "PNG · JPG · WEBP · TIFF · BMP · PDF (Max 10 MB, 10 pages)",
+  "ocrPage.takePhoto": "Take Photo",
+  "ocrPage.completionTitle": "OCR extraction complete — review names below before comparing",
+  "ocrPage.completionSummary": "Processed {{filename}} ({{count}} candidate lines detected).",
+  "ocrPage.reviewHintTitle": "Review required:",
   "ocrPage.dropzoneTitle": "Drag and drop your prescription here, or browse from your device",
   "ocrPage.dropzoneHint": "Uncertain OCR lines are always flagged for manual review before searching.",
   "ocrPage.uploadAnotherFile": "Upload Another File",
@@ -376,6 +446,10 @@ export const en = {
   "savingsPage.searchToCompareCta": "Search Medicines to Compare",
   "savingsPage.kpiAria": "Savings summary metrics",
   "savingsPage.totalSavingsLabel": "Total Estimated Savings",
+  "savingsPage.estimateTagNote": "Estimated from saved catalog comparisons — not actual purchase receipts.",
+  "savingsPage.estimateNoticeTitle": "Estimated Catalog Savings:",
+  "savingsPage.estimateNoticeBody":
+    "Totals reflect price differences between reference medicines and exact-composition equivalents in your saved comparisons. They are planning estimates, not verified pharmacy receipts or guaranteed checkout savings.",
   "savingsPage.totalSavingsDescSingle": "Across {{count}} saved pack-normalized comparison",
   "savingsPage.totalSavingsDescPlural": "Across {{count}} saved pack-normalized comparisons",
   "savingsPage.totalComparedLabel": "Total Medicines Compared",
@@ -422,7 +496,7 @@ export const en = {
   "charts.alternativeCost": "Alternative Cost",
   "charts.netSavings": "Net Savings",
   "charts.estimatedSavings": "Estimated Savings",
-  "charts.monthlyTitle": "Monthly Realized Savings",
+  "charts.monthlyTitle": "Monthly Estimated Savings",
   "charts.monthlyDesc": "Grouped strictly by calendar month from real saved comparison timestamps.",
   "charts.showDataTable": "View data table",
   "charts.hideDataTable": "Hide data table",
@@ -475,7 +549,11 @@ export const en = {
   "adminPage.bannerUpdated": "Updated medicine record \"{{brand}}\" (ID #{{id}}).",
   "adminPage.bannerPriceUpdated": "Updated price for \"{{brand}}\" ({{status}}).",
   "adminPage.tabsAria": "Admin sections",
-  "adminPage.tabOverview": "Overview & Data Quality",
+  "adminPage.mobileNavAria": "Mobile admin sections",
+  "adminPage.sidebarTitle": "Admin Navigation",
+  "adminPage.sectionsTrigger": "Sections",
+  "adminPage.closeDrawerAria": "Close admin sections menu",
+  "adminPage.tabOverview": "Overview & Audit Trail",
   "adminPage.tabCatalog": "Medicines & Compositions",
   "adminPage.tabPricing": "Price Verification",
   "adminPage.tabImports": "Import Datasets",
@@ -694,6 +772,224 @@ export const en = {
     "Previous current price rows will be archived (is_current = false), this price becomes active, and an audit log entry will be recorded.",
   "adminDialogs.confirmUpdatePrice": "Confirm & Update Price",
   "adminDialogs.reviewPriceUpdate": "Review Price Update",
+
+  // Government Healthcare Schemes Page
+  "schemesPage.pageTitle": "Government Healthcare Schemes | DavaDisha",
+  "schemesPage.eyebrow": "Official Public Health Resources",
+  "schemesPage.heading": "Government Healthcare Schemes",
+  "schemesPage.subheading":
+    "Verified reference guide to Pradhan Mantri Bhartiya Janaushadhi Pariyojana (PMBJP) and Ayushman Bharat PM-JAY using official Government of India portals.",
+  "schemesPage.privacyBannerTitle": "Informational Only — Privacy & Verification Safeguards",
+  "schemesPage.independenceNoticeTitle": "Independent Informational Guide — Verify on Official Portals",
+  "schemesPage.jumpNavAria": "Government schemes quick links",
+  "schemesPage.pharmacyFinderCta": "Open Nearby Pharmacy Finder",
+  "schemesPage.privacyBannerBody":
+    "DavaDisha never collects Aadhaar numbers, OTPs, ration card numbers, or personal health records. Official links below open verified Government of India portals directly; DavaDisha cannot guarantee scheme eligibility, local Kendra stock, cashless claim approval, reimbursement, or financial savings.",
+  "schemesPage.opensNewTabSr": "(opens official government portal in a new tab)",
+  "schemesPage.sectionPurpose": "Scheme Purpose",
+  "schemesPage.sectionBenefits": "Key Benefits",
+  "schemesPage.sectionEligibility": "Eligibility Guidance",
+  "schemesPage.sectionLimitations": "Limitations & Important Notes",
+  "schemesPage.sectionAccess": "How to Access Officially",
+  "schemesPage.sectionSources": "Official Sources & Helpline",
+  "schemesPage.implementingAgencyLabel": "Implementing Agency:",
+  "schemesPage.helplineLabel": "Toll-Free Helpline:",
+  "schemesPage.footerNoteTitle": "Verify Before Acting",
+  "schemesPage.footerNoteBody":
+    "Scheme rules, empanelled hospitals, package rates, and Kendra product availability are maintained exclusively by PMBI (janaushadhi.gov.in) and the National Health Authority (nha.gov.in). Always confirm current terms on official portals and consult a qualified doctor or registered pharmacist for medical decisions.",
+  "schemesPage.searchMedicinesCta": "Search & Compare Medicines",
+  "schemesPage.pmbjp.name": "Pradhan Mantri Bhartiya Janaushadhi Pariyojana (PMBJP)",
+  "schemesPage.pmbjp.subtitle": "Affordable quality generic medicines and surgical consumables via Jan Aushadhi Kendras",
+  "schemesPage.pmbjp.agency":
+    "Pharmaceuticals & Medical Devices Bureau of India (PMBI), Department of Pharmaceuticals, Ministry of Chemicals & Fertilizers",
+  "schemesPage.pmbjp.purpose":
+    "Makes quality generic medicines, surgical items, and medical consumables accessible at affordable prices through dedicated Jan Aushadhi Kendras (PMBJK) nationwide.",
+  "schemesPage.pmbjp.benefit1":
+    "Official PMBJP basket covers quality generic formulations across major therapeutic categories, typically 50% to 80% cheaper than comparable branded MRPs per PMBI.",
+  "schemesPage.pmbjp.benefit2":
+    "Includes medical consumables and devices such as glucometers, blood pressure monitors, nebulizers, and surgical supplies.",
+  "schemesPage.pmbjp.benefit3":
+    "Helps reduce recurring out-of-pocket medication expenses for chronic and acute treatments without compromising salt composition when an exact match is prescribed.",
+  "schemesPage.pmbjp.eligibility1":
+    "Any citizen with a valid prescription (where required by law) or needing listed OTC/consumable items may purchase retail medicines directly at a Jan Aushadhi Kendra without income or ration cards.",
+  "schemesPage.pmbjp.eligibility2":
+    "Citizens and registered pharmacists (D.Pharm / B.Pharm) seeking to open a Kendra must meet separate PMBI entrepreneur, NGO, or hospital-premises guidelines on janaushadhi.gov.in.",
+  "schemesPage.pmbjp.limitation1":
+    "Stock availability varies across individual Kendras; a catalog listing in DavaDisha or PMBI MRP lists does not guarantee immediate local store stock.",
+  "schemesPage.pmbjp.limitation2":
+    "PMBJP covers out-of-pocket retail pharmacy purchases rather than inpatient insurance reimbursement claims.",
+  "schemesPage.pmbjp.limitation3":
+    "Substitution should only occur when active ingredients, strengths, units, dosage forms, and release profiles match and with a doctor or registered pharmacist's guidance.",
+  "schemesPage.pmbjp.access1":
+    "Use DavaDisha to inspect exact-composition Jan Aushadhi alternatives alongside verified PMBI MRP references.",
+  "schemesPage.pmbjp.access2":
+    "Find your nearest store using the official PMBJP Kendra Locator portal or the official Jan Aushadhi Sugam mobile app.",
+  "schemesPage.pmbjp.access3":
+    "Confirm salt composition, strength, dosage form, and store stock with the Kendra pharmacist before purchase.",
+  "schemesPage.pmbjp.kendraLocatorCta": "Open Official Kendra Locator",
+  "schemesPage.pmbjp.portalLinkLabel": "PMBJP Official Portal",
+  "schemesPage.pmbjp.kendraLinkLabel": "Official Kendra Locator",
+  "schemesPage.pmbjp.helplineNote": "Monday–Friday, 9:30 AM – 6:00 PM IST (PMBI)",
+  "schemesPage.pmjay.name": "Ayushman Bharat — Pradhan Mantri Jan Arogya Yojana (AB PM-JAY)",
+  "schemesPage.pmjay.subtitle": "Publicly funded health assurance for secondary and tertiary inpatient hospitalization",
+  "schemesPage.pmjay.agency":
+    "National Health Authority (NHA), Ministry of Health & Family Welfare, Government of India",
+  "schemesPage.pmjay.purpose":
+    "Provides cashless, paperless financial protection for secondary and tertiary care hospitalization across empanelled public and private hospitals across India.",
+  "schemesPage.pmjay.benefit1":
+    "Health assurance cover of up to ₹5 lakh per eligible family per year across 1,900+ defined medical and surgical packages at empanelled hospitals nationwide.",
+  "schemesPage.pmjay.benefit2":
+    "Covers pre-existing conditions from day one alongside pre-hospitalization (up to 3 days) and post-hospitalization (up to 15 days) care as defined by NHA package rules.",
+  "schemesPage.pmjay.benefit3":
+    "Includes inter-state portability across India and dedicated expanded senior-citizen coverage (Ayushman Vay Vandana Card) for eligible residents aged 70 years and above.",
+  "schemesPage.pmjay.eligibility1":
+    "Household eligibility is governed strictly by official NHA / SECC and State/UT criteria—never determined by DavaDisha.",
+  "schemesPage.pmjay.eligibility2":
+    "Under expanded NHA rules, Indian residents aged 70+ can verify age via Aadhaar directly on the official NHA portal; beneficiaries already using CGHS, ECHS, or CAPF cannot hold dual public cover.",
+  "schemesPage.pmjay.eligibility3":
+    "Do not enter Aadhaar, Family ID, or Ration Card numbers on DavaDisha—verify status exclusively on beneficiary.nha.gov.in or at an Ayushman Mitra helpdesk.",
+  "schemesPage.pmjay.limitation1":
+    "Covers approved inpatient secondary and tertiary hospitalization packages—it generally does not cover standalone outpatient (OPD) retail pharmacy purchases.",
+  "schemesPage.pmjay.limitation2":
+    "Cashless admission and reimbursement remain subject to NHA beneficiary verification, Aadhaar e-KYC, hospital empanelment, and clinical package authorization.",
+  "schemesPage.pmjay.limitation3":
+    "DavaDisha cannot guarantee eligibility approval, treatment authorization, or hospital bed availability.",
+  "schemesPage.pmjay.access1":
+    "Open the official NHA Beneficiary Portal (beneficiary.nha.gov.in) or official Ayushman App and sign in using OTP verification.",
+  "schemesPage.pmjay.access2":
+    "Check household eligibility directly on the government portal or visit an authorized Ayushman Mitra desk / Common Service Centre (CSC).",
+  "schemesPage.pmjay.access3":
+    "Confirm hospital empanelment and covered treatment packages via official NHA resources or helpline 14555 prior to planned hospitalization.",
+  "schemesPage.pmjay.beneficiaryCta": "Open PM-JAY Beneficiary Portal",
+  "schemesPage.pmjay.beneficiaryLinkLabel": "PM-JAY Beneficiary Portal",
+  "schemesPage.pmjay.nhaLinkLabel": "National Health Authority (NHA) Portal",
+  "schemesPage.pmjay.helplineNote": "24×7 Toll-Free National Helpline (NHA)",
+
+  // Nearby Pharmacy Finder Page
+  "pharmaciesPage.pageTitle": "Nearby Pharmacy Finder | DavaDisha",
+  "pharmaciesPage.eyebrow": "Zero-Tracking Store Discovery",
+  "pharmaciesPage.heading": "Nearby Pharmacy & Jan Aushadhi Finder",
+  "pharmaciesPage.subheading":
+    "Locate nearby medical stores and official Pradhan Mantri Bhartiya Janaushadhi Kendras using your entered city, locality, PIN code, or optional browser location.",
+  "pharmaciesPage.privacyNoticeTitle": "No Location History Stored • Confirm Stock Directly",
+  "pharmaciesPage.privacyNoticeBody":
+    "DavaDisha never stores your location history, sends coordinates to DavaDisha servers without action, or claims real-time medicine stock. Links open external Google Maps searches or the official PMBI Kendra locator—always confirm stock, strength, and formulation directly with the pharmacy.",
+  "pharmaciesPage.contextMedicineTitle": "Medicine lookup context: {{medicine}}",
+  "pharmaciesPage.contextMedicineBody":
+    "Store stock is never guaranteed from catalog search alone. Confirm exact brand or active composition, strength, and dosage form directly with the store pharmacist before visiting.",
+  "pharmaciesPage.contextJaBadge": "Jan Aushadhi alternative available",
+  "pharmaciesPage.manualCardTitle": "Search by City, Locality, or PIN Code",
+  "pharmaciesPage.manualCardDesc":
+    "Recommended privacy-first option—enter any Indian city, neighbourhood, or 6-digit PIN code to prepare direct map links.",
+  "pharmaciesPage.locationLabel": "City, locality, or 6-digit PIN code",
+  "pharmaciesPage.locationPlaceholder": "e.g., Andheri West Mumbai, Indiranagar Bengaluru, or 411001",
+  "pharmaciesPage.locationHint": "Entered text stays only in this page while open and is never saved to browser storage.",
+  "pharmaciesPage.locationErrorMin": "Enter a city, locality, or PIN code (at least 2 characters).",
+  "pharmaciesPage.manualSubmit": "Prepare Store Links",
+  "pharmaciesPage.clearManual": "Clear",
+  "pharmaciesPage.geoCardTitle": "Optional Browser Location",
+  "pharmaciesPage.geoCardDesc":
+    "Only requests your browser location if you click below. Coordinates stay in memory for this tab only until cleared.",
+  "pharmaciesPage.geoUseButton": "Use My Current Location",
+  "pharmaciesPage.geoLocating": "Requesting location permission...",
+  "pharmaciesPage.geoClearButton": "Clear Current Location",
+  "pharmaciesPage.geoReady": "Browser location ready for map search (approximate: {{lat}}, {{lng}}).",
+  "pharmaciesPage.geoUnsupported":
+    "Browser geolocation is not available here. Use the city, locality, or PIN code search on this page.",
+  "pharmaciesPage.geoPermissionDeniedTitle": "Location permission denied",
+  "pharmaciesPage.geoPermissionDeniedBody":
+    "Location access was declined or blocked in your browser. Nothing was recorded—use the manual city, locality, or PIN code search above to find pharmacies.",
+  "pharmaciesPage.geoUnavailableTitle": "Unable to determine location",
+  "pharmaciesPage.geoUnavailableBody":
+    "Your device could not determine a current position. Please use the manual city, locality, or PIN code search.",
+  "pharmaciesPage.geoTimeoutTitle": "Location request timed out",
+  "pharmaciesPage.geoTimeoutBody":
+    "Waiting for GPS/network location took too long. Enter a city, locality, or PIN code manually instead.",
+  "pharmaciesPage.resultsHeading": "Map & Official Kendra Links for \"{{target}}\"",
+  "pharmaciesPage.resultsHeadingCoords": "Map & Official Kendra Links Near Your Current Location",
+  "pharmaciesPage.resultsEmptyTitle": "Enter a location or enable optional geolocation",
+  "pharmaciesPage.resultsEmptyDesc":
+    "Submit a city, locality, or PIN code—or grant one-time browser location permission—to generate encoded Google Maps search links without any tracking API keys.",
+  "pharmaciesPage.openMapsSr": "(opens Google Maps in a new tab)",
+  "pharmaciesPage.pharmacyCardTitle": "Nearby Medical Stores & Pharmacies",
+  "pharmaciesPage.pharmacyCardDesc":
+    "Opens an encoded Google Maps search for pharmacies near your selected area. Availability of specific medicines is not tracked live.",
+  "pharmaciesPage.pharmacyCardCta": "Search Pharmacies on Google Maps",
+  "pharmaciesPage.jaCardTitle": "Nearby Jan Aushadhi Kendras",
+  "pharmaciesPage.jaCardDesc":
+    "Opens an encoded Google Maps search for Pradhan Mantri Bhartiya Janaushadhi Kendras near your selected area.",
+  "pharmaciesPage.jaCardCta": "Search Jan Aushadhi Kendras on Maps",
+  "pharmaciesPage.officialCardTitle": "Official PMBI Kendra Locator Portal",
+  "pharmaciesPage.officialCardDesc":
+    "Verify authorized Kendra addresses, state/district store lists, and official PMBI records directly on janaushadhi.gov.in.",
+  "pharmaciesPage.officialCardCta": "Open Official PMBI Kendra Locator",
+  "pharmaciesPage.generalStoreLabel": "Retail Pharmacy / Medical Store",
+  "pharmaciesPage.janAushadhiDistinctionLabel": "PMBJP Subsidized Generic Kendra",
+  "pharmaciesPage.officialPortalLabel": "Official Government Directory",
+  "pharmaciesPage.stockReminder":
+    "Stock Reminder: Always verify current stock, salt strength, and dosage form by phone or in person with a registered pharmacist before travelling.",
+
+  // Shared Login & Registration Page
+  "loginPage.pageTitle": "Sign In or Create Account | DavaDisha",
+  "loginPage.eyebrow": "Unified DavaDisha Account",
+  "loginPage.signInTab": "Sign In",
+  "loginPage.registerTab": "Create Account",
+  "loginPage.signInHeading": "Sign in to DavaDisha",
+  "loginPage.signInSub": "Sign in with your email and password.",
+  "loginPage.registerHeading": "Create a DavaDisha account",
+  "loginPage.registerSub": "Create a personal account to save comparisons.",
+  "loginPage.nameLabel": "Full name",
+  "loginPage.namePlaceholder": "e.g., Asha Kulkarni",
+  "loginPage.emailLabel": "Email address",
+  "loginPage.emailPlaceholder": "you@example.com",
+  "loginPage.passwordLabel": "Password",
+  "loginPage.passwordRule": "Minimum 8 characters (up to 72 UTF-8 bytes).",
+  "loginPage.showPassword": "Show password",
+  "loginPage.hidePassword": "Hide password",
+  "loginPage.signInButton": "Sign In",
+  "loginPage.signingIn": "Signing in...",
+  "loginPage.registerButton": "Create Account",
+  "loginPage.registering": "Creating account...",
+  "loginPage.errorTitle": "Authentication Error",
+  "loginPage.validationName": "Enter your full name (at least 2 characters).",
+  "loginPage.validationEmail": "Enter a valid email address.",
+  "loginPage.validationPasswordSignIn": "Enter your password.",
+  "loginPage.validationPasswordRegister": "Password must be between 8 and 72 UTF-8 bytes.",
+  "loginPage.publicBrowseNote":
+    "Search, comparisons, pharmacies, and schemes remain public. Administrators sign in with existing credentials.",
+  "loginPage.adminNote":
+    "Existing administrator credentials open the Admin Dashboard automatically.",
+  "loginPage.backHome": "Back to homepage",
+  "savingsPage.authRequiredTitle": "Sign in to view your saved comparisons & savings history",
+  "savingsPage.authRequiredDesc":
+    "Personal saved comparisons and monthly savings metrics are scoped strictly to each authenticated account. Historical anonymous records are never exposed.",
+  "savingsPage.signInCta": "Sign In or Create Account",
+  "comparePage.signInToSave": "Sign in to save",
+  "comparePage.signInSaveHint":
+    "Comparison and unit prices are public. Sign in to save personal comparisons to your Savings Dashboard.",
+  "adminPage.signInRedirectDesc":
+    "Sign in on the shared login page with an authorized administrator account to open catalog, pricing, and import controls.",
+  "adminPage.goToLogin": "Go to Sign In",
+  "seo.homeTitle": "DavaDisha — Affordable Medicine Price & Generic Comparison",
+  "seo.homeDesc": "Search branded, generic, and Jan Aushadhi (PMBI) medicines across India, compare active ingredient prices, scan prescriptions, and locate nearby pharmacies.",
+  "seo.searchTitle": "Search Medicines — DavaDisha",
+  "seo.searchDesc": "Browse medicine matches by brand name or active ingredient composition, filter by Jan Aushadhi and generic sources, and inspect pack prices.",
+  "seo.detailsTitle": "Medicine Composition & Pricing — DavaDisha",
+  "seo.detailsDesc": "Inspect active ingredients, strength, dosage form, listed pack price, normalized unit cost, and source provenance for medicines in India.",
+  "seo.compareTitle": "Compare Exact-Composition Alternatives — DavaDisha",
+  "seo.compareDesc": "Compare exact-composition generic and Jan Aushadhi equivalents side-by-side by normalized unit price with clinical review guidance.",
+  "seo.prescriptionTitle": "Prescription OCR Scanner — DavaDisha",
+  "seo.prescriptionDesc": "Extract medicine names from prescription images or PDFs in memory using OCR, review matches manually, and compare equivalents.",
+  "seo.pharmaciesTitle": "Nearby Pharmacy & Jan Aushadhi Kendra Finder — DavaDisha",
+  "seo.pharmaciesDesc": "Find general medical stores and PMBI Jan Aushadhi Kendras by city, locality, PIN code, or optional browser location.",
+  "seo.schemesTitle": "Government Healthcare Schemes (PMBJP & AB PM-JAY) — DavaDisha",
+  "seo.schemesDesc": "Explore verified official guidance, helplines, and portal links for Pradhan Mantri Bhartiya Janaushadhi Pariyojana and Ayushman Bharat PM-JAY.",
+  "seo.savingsTitle": "Personal Savings Dashboard — DavaDisha",
+  "seo.savingsDesc": "Private account view of saved medicine comparisons and estimated savings summaries.",
+  "seo.loginTitle": "Sign In or Create Account — DavaDisha",
+  "seo.loginDesc": "Sign in to access saved medicine comparisons or authorized DavaDisha administrator tools.",
+  "seo.adminTitle": "Admin Catalog Workspace — DavaDisha",
+  "seo.adminDesc": "Restricted administrator workspace for medicine catalog verification and dataset imports.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

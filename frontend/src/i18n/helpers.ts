@@ -71,7 +71,7 @@ export function getLocalizedCategoryLabel(category: string, t: Translator): stri
 }
 
 export function getLocalizedClassificationLabel(classification: string, t: Translator): string {
-  switch (classification) {
+  switch (classification.trim().toLowerCase()) {
     case "exact_composition_match":
       return t("classification.exact_composition_match");
     case "different_formulation_or_strength":

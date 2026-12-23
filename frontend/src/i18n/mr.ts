@@ -42,6 +42,7 @@ export const mr: TranslationDictionary = {
   "common.professionalReviewRequired": "वैद्यकीय सल्ला आवश्यक",
   "common.original": "मूळ औषध",
   "common.alternative": "पर्याय",
+  "common.opensNewTabSr": "(नवीन टॅबमध्ये उघडते)",
 
   // Medicine categories & equivalence classifications
   "category.all": "सर्व स्रोत",
@@ -80,23 +81,37 @@ export const mr: TranslationDictionary = {
   "nav.apiOffline": "बॅकएंड API अनुपलब्ध",
   "nav.apiChecking": "API तपासत आहे...",
   "nav.home": "मुख्यपृष्ठ",
-  "nav.searchMedicines": "औषधे शोधा",
-  "nav.prescriptionOcr": "प्रिस्क्रिप्शन OCR",
-  "nav.savingsDashboard": "बचत डॅशबोर्ड",
+  "nav.searchMedicines": "औषधे",
+  "nav.prescriptionOcr": "प्रिस्क्रिप्शन",
+  "nav.savingsDashboard": "बचत",
+  "nav.pharmacies": "फार्मसी",
+  "nav.schemes": "योजना",
   "nav.admin": "ॲडमिन",
+  "nav.signIn": "साइन इन",
+  "nav.account": "खाते",
+  "nav.accountMenu": "{{name}} साठी खाते मेनू",
+  "nav.signedInAs": "साइन इन खाते",
+  "nav.roleAdmin": "प्रशासक",
+  "nav.roleUser": "वापरकर्ता खाते",
+  "nav.adminDashboard": "ॲडमिन डॅशबोर्ड",
+  "nav.signOut": "साइन आउट करा",
 
   "footer.tagline": "DavaDisha — पारदर्शक, पुराव्यावर आधारित औषध घटक आणि किंमत शोध मंच.",
+  "footer.exploreHeading": "नेव्हिगेशन",
+  "footer.safetyHeading": "वैद्यकीय व गोपनीयता मानक",
+  "footer.privacyNote": "आधार क्रमांक, वैयक्तिक प्रोफाइल किंवा लोकेशन इतिहास जतन केला जात नाही.",
   "footer.clinicalNoticeLabel": "वैद्यकीय सूचना:",
   "footer.clinicalNotice":
     "ही केवळ माहितीसाठी तुलना आहे; समान घटक असलेले पर्याय किंवा उपचारात्मक पर्याय केवळ पात्र डॉक्टर किंवा नोंदणीकृत फार्मासिस्टच्या सल्ल्यानेच वापरावेत किंवा बदलावेत.",
 
   // Search bar & status states
-  "searchBar.defaultLabel": "ब्रँड नाव, सक्रिय घटक (सॉल्ट) किंवा PMBI कोडद्वारे औषध शोधा",
+  "searchBar.defaultLabel": "औषधाचे ब्रँड, सक्रिय घटक (सॉल्ट) किंवा जन औषधी कोड शोधा",
   "searchBar.defaultPlaceholder": "शोधा उदा. Dolo 650, Paracetamol, Augmentin 625...",
-  "searchBar.defaultButton": "औषधे शोधा",
-  "searchBar.helpText": "डेटाबेसमधील प्रत्यक्ष ब्रँड, सक्रिय घटक आणि जन औषधी कोडशी जुळवते.",
+  "searchBar.defaultButton": "शोधा",
+  "searchBar.helpText": "प्रत्यक्ष ब्रँड, सक्रिय घटक आणि जन औषधी पर्यायांची तुलना करते.",
   "searchBar.emptyValidation": "कृपया औषधाचे ब्रँड नाव, सक्रिय घटक किंवा PMBI कोड प्रविष्ट करा.",
   "searchBar.suggestionsAria": "औषध सूचना",
+  "searchBar.matchingMedicines": "जुळणारी औषधे",
   "searchBar.loadingSuggestions": "जुळणारी औषधे शोधत आहे...",
   "searchBar.noSuggestionsTitle": "अद्याप जवळचा ब्रँड किंवा सक्रिय घटक जुळला नाही.",
   "searchBar.didYouMean": "तुम्हाला हे म्हणायचे होते का:",
@@ -117,11 +132,18 @@ export const mr: TranslationDictionary = {
   "status.notFoundError":
     "मागवलेली नोंद PostgreSQL डेटाबेसमध्ये सापडली नाही (HTTP 404). औषध ID किंवा शोध शब्द तपासा.",
   "status.apiUnreachable": "{{baseUrl}} येथील बॅकएंड API शी संपर्क होऊ शकला नाही. FastAPI सर्व्हर सुरू असल्याची खात्री करा.",
+  "status.chunkLoadTitle": "हा पृष्ठ विभाग लोड होऊ शकला नाही",
+  "status.chunkLoadDesc":
+    "पृष्ठाचा आवश्यक भाग लोड होऊ शकला नाही. कृपया इंटरनेट कनेक्शन तपासा किंवा नवीन आवृत्तीसाठी पृष्ठ पुन्हा लोड करा.",
+  "status.reloadPage": "पृष्ठ पुन्हा लोड करा",
 
-  // Preview dialog
-  "previewDialog.title": "प्रिस्क्रिप्शन OCR पूर्वावलोकन (टप्पा 4)",
+  // Prescription Upload Dialog
+  "previewDialog.title": "प्रिस्क्रिप्शन अपलोड करा",
+  "previewDialog.subtitle": "मॅन्युअल तपासणी आणि कॅटलॉग जुळणीसाठी औषधांची नावे काढा",
   "previewDialog.description":
-    "सर्व्हर-साइड OCR आणि औषध जुळणी टप्पा 4 मध्ये उपलब्ध होईल. PostgreSQL मधील प्रत्यक्ष ब्रँड आणि जेनेरिक किमती पाहण्यासाठी औषध शोध वापरा.",
+    "मेमरी-आधारित OCR साठी प्रिस्क्रिप्शन फोटो किंवा PDF अपलोड करा आणि PostgreSQL नोंदींशी जुळण्या तपासा.",
+  "previewDialog.formatsBadge": "स्वीकृत: PNG, JPG, WEBP, TIFF, BMP, PDF (कमाल 10 MB, 10 पृष्ठे)",
+  "previewDialog.openUploadCta": "प्रिस्क्रिप्शन अपलोडर उघडा",
   "previewDialog.closeAria": "प्रिस्क्रिप्शन संवाद बंद करा",
   "previewDialog.noteTitle": "महत्त्वाची सुरक्षा सूचना",
   "previewDialog.noteBody":
@@ -130,34 +152,43 @@ export const mr: TranslationDictionary = {
 
   // Home Page
   "home.pageTitle": "DavaDisha — किफायतशीर औषध शोध",
-  "home.heroBadge": "घटक-पडताळलेले जेनेरिक आणि जन औषधी शोध",
-  "home.heroTitle": "अचूक घटक रचनेसह किफायतशीर औषध पर्याय स्पष्टपणे शोधा.",
+  "home.heroBadge": "घटक-पडताळलेले जेनेरिक आणि जन औषधी पर्याय",
+  "home.heroTitle": "ब्रँडेड आणि जेनेरिक औषधांची स्पष्ट तुलना करा.",
   "home.heroSubtitle":
-    "सक्रिय घटक, प्रमाण, औषधाचा प्रकार आणि जन औषधी व जेनेरिक कॅटलॉगमधील प्रत्यक्ष प्रति-युनिट किंमत तुलना तपासण्यासाठी ब्रँडेड किंवा जेनेरिक औषधे शोधा.",
-  "home.ocrTitle": "तुमच्याकडे डॉक्टरांचे प्रिस्क्रिप्शन आहे का?",
+    "कॅटलॉगमध्ये नोंदवलेले सक्रिय घटक, प्रमाण, प्रकार आणि जन औषधी पर्यायांसह सूचीबद्ध किमती पहा.",
+  "home.accessHeading": "फार्मसी आणि शासकीय योजना",
+  "home.pharmacyBandTitle": "जवळची फार्मसी आणि केंद्र शोधक",
+  "home.pharmacyBandDesc":
+    "शहर, परिसर, पिन कोड किंवा ऐच्छिक ब्राउझर लोकेशन वापरून नकाशा निकाल आणि अधिकृत PMBI केंद्र लोकेटर उघडा.",
+  "home.pharmacyBandCta": "फार्मसी शोधक उघडा",
+  "home.schemesBandTitle": "शासकीय आरोग्य योजना",
+  "home.schemesBandDesc":
+    "अधिकृत पोर्टल दुव्यांसह PMBJP जन औषधी केंद्रे आणि आयुष्मान भारत PM-JAY ची संदर्भ मार्गदर्शिका.",
+  "home.schemesBandCta": "शासकीय योजना पहा",
+  "home.ocrTitle": "तुमच्याकडे प्रिस्क्रिप्शन आहे का?",
   "home.ocrSubtitle":
-    "Tesseract OCR द्वारे औषधांची नावे काढण्यासाठी आणि डेटाबेसमधील जुळण्या पडताळण्यासाठी प्रिस्क्रिप्शन प्रतिमा किंवा PDF अपलोड करा.",
+    "औषधांची नावे काढण्यासाठी आणि कॅटलॉग जुळण्या पाहण्यासाठी फोटो किंवा PDF अपलोड करा.",
   "home.ocrButton": "प्रिस्क्रिप्शन अपलोड करा",
-  "home.categoriesHeading": "लोकप्रिय औषध प्रकार",
+  "home.categoriesHeading": "औषध प्रकार",
   "home.categoriesSubheading":
-    "बॅकएंड कॅटलॉगमधून थेट घेतलेले सक्रिय डेटाबेस प्रकार पहा.",
-  "home.exploreCatalog": "संपूर्ण कॅटलॉग पहा",
-  "home.categoriesErrorTitle": "लोकप्रिय प्रकार उपलब्ध नाहीत",
+    "कॅटलॉग नोंद संख्येसह निवडलेले सक्रिय-घटक प्रकार पहा.",
+  "home.exploreCatalog": "कॅटलॉग पहा",
+  "home.categoriesErrorTitle": "प्रकार उपलब्ध नाहीत",
   "home.categoriesEmpty":
-    "बॅकएंड कॅटलॉगमधून अद्याप कोणतेही औषध प्रकार परत आले नाहीत. ब्रँड किंवा सक्रिय घटकाद्वारे कोणतेही औषध शोधण्यासाठी वरील शोध बार वापरा.",
-  "home.recordsCount": "{{count}} नोंदी",
+    "प्रकार सारांश तात्पुरता उपलब्ध नाही. ब्रँड किंवा सक्रिय घटकाद्वारे शोधण्यासाठी वरील शोध बार वापरा.",
+  "home.recordsCount": "{{count}} औषधे",
   "home.viewMedicines": "औषधे पहा",
   "home.howItWorksHeading": "DavaDisha कसे कार्य करते",
-  "home.howItWorksSubheading": "प्रथम वैद्यकीय सुरक्षितता, त्यानंतर पारदर्शक प्रति-युनिट किंमत.",
-  "home.step1Title": "ब्रँड किंवा सक्रिय घटक शोधा",
+  "home.howItWorksSubheading": "तीन टप्प्यांत घटक, सूचीबद्ध किमती आणि जवळची दुकाने तपासा.",
+  "home.step1Title": "शोधा किंवा अपलोड करा",
   "home.step1Desc":
-    "पडताळलेल्या PostgreSQL कॅटलॉग नोंदी आणि निर्मात्याचा तपशील पाहण्यासाठी ब्रँडेड औषध किंवा जेनेरिक सॉल्टचे नाव प्रविष्ट करा.",
-  "home.step2Title": "अचूक घटक जुळणी पडताळा",
+    "ब्रँड नाव किंवा सक्रिय घटक प्रविष्ट करा, किंवा प्रिस्क्रिप्शनची प्रतिमा किंवा PDF अपलोड करा.",
+  "home.step2Title": "रचना आणि किमती तपासा",
   "home.step2Desc":
-    "किमतींची तुलना करण्यापूर्वी प्रत्येक सक्रिय घटक, प्रमाण, सुसंगत युनिट, औषधाचा प्रकार, सेवन मार्ग आणि रिलीझ प्रोफाइल काटेकोरपणे तपासले जाते.",
-  "home.step3Title": "प्रति-युनिट किमती आणि बचत तपासा",
+    "जन औषधी नोंदींसह समान सक्रिय घटक, प्रमाण, प्रकार आणि प्रति-युनिट सूचीबद्ध किमती पहा.",
+  "home.step3Title": "फार्मासिस्टकडे खात्री करा",
   "home.step3Desc":
-    "पॅक आकारांमध्ये वास्तविक प्रति-युनिट खर्चाची तुलना करा, किंमत पडताळणी दिनांक व स्रोत पहा आणि उपलब्ध असल्यास पडताळलेले जन औषधी पर्याय ओळखा.",
+    "तुमच्या खात्यात तुलना जतन करा आणि खरेदीपूर्वी दुकानात साठ्याची खात्री करा.",
 
   // Search Results Page
   "searchPage.pageTitleDefault": "औषधे शोधा | DavaDisha",
@@ -182,8 +213,13 @@ export const mr: TranslationDictionary = {
   "searchPage.strength": "प्रमाण",
   "searchPage.dosageForm": "औषधाचा प्रकार",
   "searchPage.pack": "पॅक:",
-  "searchPage.medicineDetails": "औषधाचा तपशील",
+  "searchPage.packSizeLabel": "पॅक आकार",
+  "searchPage.listedPrice": "सूचीबद्ध किंमत",
+  "searchPage.mrpReference": "MRP {{price}}",
+  "searchPage.manufacturerLabel": "निर्माता",
+  "searchPage.medicineDetails": "तपशील पहा",
   "searchPage.compareAlternatives": "पर्यायांची तुलना करा",
+  "searchPage.paginationAria": "शोध निकाल पृष्ठे",
   "searchPage.didYouMeanPrompt": "तुम्हाला यापैकी एक नाव म्हणायचे होते का?",
   "searchPage.didYouMeanSafety":
     "जतन केलेल्या प्रमाण/प्रकारासह शोधण्यासाठी सूचनेवर क्लिक करा. शब्दलेखन साम्याचा अर्थ वैद्यकीय समानता होत नाही.",
@@ -193,7 +229,8 @@ export const mr: TranslationDictionary = {
   "detailsPage.pageTitleMedicine": "{{brand}} | DavaDisha",
   "detailsPage.missingIdError": "औषध ID उपलब्ध नाही.",
   "detailsPage.backToSearch": "शोधावर परत जा",
-  "detailsPage.compareCta": "सममूल्य पर्याय आणि किमतींची तुलना करा",
+  "detailsPage.compareCta": "पर्यायांची तुलना करा",
+  "detailsPage.findPharmacyCta": "जवळची फार्मसी शोधा",
   "detailsPage.loadingHeading": "औषधाचा तपशील लोड होत आहे",
   "detailsPage.heading": "औषधाचा तपशील",
   "detailsPage.errorTitle": "औषधाचा तपशील लोड होऊ शकला नाही",
@@ -201,6 +238,9 @@ export const mr: TranslationDictionary = {
   "detailsPage.notFoundDesc": "डेटाबेसमध्ये मागवलेल्या ID शी जुळणारी कोणतीही नोंद आढळली नाही.",
   "detailsPage.pmbiCode": "PMBI कोड: {{code}}",
   "detailsPage.manufacturer": "निर्माता:",
+  "detailsPage.activeComposition": "सक्रिय घटक रचना",
+  "detailsPage.listedPackPrice": "सूचीबद्ध पॅक किंमत",
+  "detailsPage.currentPriceBadge": "सध्याचे",
   "detailsPage.dosageForm": "औषधाचा प्रकार",
   "detailsPage.route": "सेवन मार्ग",
   "detailsPage.combinedStrength": "एकत्रित प्रमाण",
@@ -237,6 +277,7 @@ export const mr: TranslationDictionary = {
   "comparePage.pageTitleMedicine": "तुलना: {{brand}} | DavaDisha",
   "comparePage.missingIdError": "औषध ID उपलब्ध नाही.",
   "comparePage.backToDetails": "औषधाच्या तपशिलाकडे परत जा",
+  "comparePage.findPharmacyCta": "जवळची फार्मसी शोधा",
   "comparePage.loadingHeading": "सममूल्यता आणि किंमत तुलना लोड होत आहे",
   "comparePage.heading": "सममूल्यता आणि किंमत तुलना",
   "comparePage.errorTitle": "तुलना माहिती लोड होऊ शकली नाही",
@@ -249,6 +290,11 @@ export const mr: TranslationDictionary = {
   "comparePage.jaFoundTitlePlural": "{{count}} जन औषधी (PMBI) अचूक-घटक जुळण्या सापडल्या",
   "comparePage.jaFoundDesc":
     "समान सक्रिय घटक, प्रमाण, औषधाचा प्रकार आणि सेवन मार्ग असलेल्या आयात केलेल्या PMBI जन औषधी नोंदींवरून पडताळलेले.",
+  "comparePage.jaSchemeTitle": "प्रधानमंत्री भारतीय जनऔषधी परियोजना (PMBJP) बद्दल",
+  "comparePage.jaSchemeBody":
+    "जन औषधी जेनेरिक औषधे भारत सरकारच्या निकषांनुसार PMBI मार्फत पुरविली जातात. प्रत्येक केंद्रातील साठा वेगळा असू शकतो; त्यामुळे कोणतेही औषध बदलण्यापूर्वी स्थानिक उपलब्धता तपासा आणि पात्र डॉक्टर किंवा नोंदणीकृत फार्मासिस्टचा सल्ला घ्या.",
+  "comparePage.jaSchemeKendraLink": "अधिकृत जन औषधी केंद्र शोधा",
+  "comparePage.jaSchemeGuideLink": "PMBJP आणि PM-JAY योजना तपशील पहा",
   "comparePage.jaNotFoundTitle": "या अचूक घटक रचनेसाठी कोणतीही पडताळलेली जन औषधी नोंद सापडली नाही",
   "comparePage.jaNotFoundDesc":
     "पडताळलेल्या डेटाबेस जुळणीशिवाय DavaDisha कधीही जन औषधी पर्याय अस्तित्वात असल्याचे गृहीत धरत नाही.",
@@ -266,13 +312,29 @@ export const mr: TranslationDictionary = {
   "comparePage.noExactDesc":
     "डेटाबेसमधील कोणतीही इतर नोंद सर्व सक्रिय घटक, प्रमाण, औषधाचा प्रकार, सेवन मार्ग आणि रिलीझ वैशिष्ट्यांशी जुळली नाही.",
   "comparePage.tableCaption": "{{brand}} साठी अचूक घटक जुळण्या आणि प्रति-युनिट किंमत तुलना",
+  "comparePage.colMedicine": "औषध",
+  "comparePage.colComposition": "घटक रचना",
   "comparePage.colMedicineReasons": "औषध आणि जुळण्याची कारणे",
   "comparePage.colPackSize": "पॅक आकार",
   "comparePage.colPackPrice": "पॅक किंमत",
   "comparePage.colUnitPrice": "प्रति-युनिट किंमत",
-  "comparePage.colSavings": "बचत",
+  "comparePage.colSavings": "अंदाजित बचत",
+  "comparePage.colVerification": "पडताळणी व स्रोत",
   "comparePage.colSourceDate": "स्रोत व दिनांक",
   "comparePage.colAction": "कृती",
+  "comparePage.savePct": "{{pct}} बचत",
+  "comparePage.higherPct": "जास्त (+{{pct}})",
+  "comparePage.sameUnitPrice": "समान प्रति-युनिट किंमत (0.00%)",
+  "comparePage.higherPerUnit": "+{{price}} / युनिट",
+  "comparePage.higherPerRefPack": "+{{price}} संदर्भ पॅकप्रमाणे",
+  "comparePage.viewMedicineDetails": "तपशील पहा",
+  "comparePage.signInToSaveShort": "तुलना जतन करण्यासाठी साइन इन करा.",
+  "comparePage.clinicalNoticeTitle": "वैद्यकीय पर्याय सूचना",
+  "comparePage.clinicalNoticeShort":
+    "समान सक्रिय घटक रचना ही किंमत तुलनेसाठी आहे, थेट औषध बदलण्याची हमी नाही. डॉक्टर किंवा नोंदणीकृत फार्मासिस्टकडून प्रकार, रिलीझ प्रोफाइल आणि साठ्याची खात्री करा.",
+  "comparePage.unitBarScaleNote": "किंमत बार दर्शविलेल्या सर्वाधिक तुलनायोग्य प्रति-युनिट किमतीच्या प्रमाणात आहेत.",
+  "comparePage.kendraQuickLink": "जन औषधी केंद्र शोधा",
+  "comparePage.matchingBasisLabel": "जुळणी:",
   "comparePage.perUnit": "{{price}} / युनिट",
   "comparePage.perRefPack": "संदर्भ पॅकप्रमाणे {{price}}",
   "comparePage.saved": "जतन केले",
@@ -299,6 +361,14 @@ export const mr: TranslationDictionary = {
   "ocrPage.step1Title": "प्रिस्क्रिप्शन प्रतिमा किंवा PDF अपलोड करा",
   "ocrPage.step1Desc":
     "स्वीकृत प्रकार: PNG, JPG, WEBP, TIFF, BMP, किंवा PDF (कमाल 10 MB, कमाल 10 PDF पृष्ठे).",
+  "ocrPage.privacyNoticeTitle": "मेमरी-आधारित प्रक्रिया आणि OCR मर्यादा",
+  "ocrPage.privacyNoticeBody":
+    "अपलोड केलेले प्रिस्क्रिप्शन केवळ मेमरीमध्ये प्रक्रिया केले जातात आणि कायमचे जतन केले जात नाहीत. हस्तलिखित किंवा अस्पष्ट ओळी चुकीच्या वाचल्या जाऊ शकतात—तुलनेपूर्वी काढलेल्या प्रत्येक नावाची तपासणी आणि दुरुस्ती नक्की करा.",
+  "ocrPage.supportedFormatsBadge": "PNG · JPG · WEBP · TIFF · BMP · PDF (कमाल 10 MB, 10 पृष्ठे)",
+  "ocrPage.takePhoto": "फोटो काढा",
+  "ocrPage.completionTitle": "OCR काढणे पूर्ण झाले — तुलना करण्यापूर्वी खालील नावे तपासा",
+  "ocrPage.completionSummary": "{{filename}} प्रक्रिया पूर्ण ({{count}} संभाव्य औषध ओळी आढळल्या).",
+  "ocrPage.reviewHintTitle": "तपासणी आवश्यक:",
   "ocrPage.dropzoneTitle": "तुमचे प्रिस्क्रिप्शन येथे ड्रॅग आणि ड्रॉप करा, किंवा डिव्हाइसवरून निवडा",
   "ocrPage.dropzoneHint": "शोधण्यापूर्वी अस्पष्ट OCR ओळी नेहमी मॅन्युअल तपासणीसाठी चिन्हांकित केल्या जातात.",
   "ocrPage.uploadAnotherFile": "दुसरी फाइल अपलोड करा",
@@ -378,6 +448,10 @@ export const mr: TranslationDictionary = {
   "savingsPage.searchToCompareCta": "तुलनेसाठी औषधे शोधा",
   "savingsPage.kpiAria": "बचत सारांश आकडेवारी",
   "savingsPage.totalSavingsLabel": "एकूण अंदाजित बचत",
+  "savingsPage.estimateTagNote": "जतन केलेल्या कॅटलॉग तुलनांवर आधारित अंदाज — प्रत्यक्ष खरेदी पावती नाही.",
+  "savingsPage.estimateNoticeTitle": "अंदाजित कॅटलॉग बचत:",
+  "savingsPage.estimateNoticeBody":
+    "ही रक्कम तुमच्या जतन केलेल्या तुलनांमधील मूळ औषध आणि अचूक-घटक पर्यायातील किंमत फरक दर्शवते. हे केवळ नियोजनासाठीचे अंदाज आहेत, प्रत्यक्ष फार्मसी बिल किंवा हमी दिलेली बचत नाही.",
   "savingsPage.totalSavingsDescSingle": "{{count}} जतन केलेल्या पॅक-सामान्यीकृत तुलनेत",
   "savingsPage.totalSavingsDescPlural": "{{count}} जतन केलेल्या पॅक-सामान्यीकृत तुलनांमध्ये",
   "savingsPage.totalComparedLabel": "तुलना केलेली एकूण औषधे",
@@ -424,7 +498,7 @@ export const mr: TranslationDictionary = {
   "charts.alternativeCost": "पर्यायी खर्च",
   "charts.netSavings": "निव्वळ बचत",
   "charts.estimatedSavings": "अंदाजित बचत",
-  "charts.monthlyTitle": "मासिक प्रत्यक्ष बचत",
+  "charts.monthlyTitle": "मासिक अंदाजित बचत",
   "charts.monthlyDesc": "प्रत्यक्ष जतन केलेल्या तुलना वेळेनुसार दिनदर्शिका महिन्याप्रमाणे एकत्रित केलेले.",
   "charts.showDataTable": "डेटा तक्ता पहा",
   "charts.hideDataTable": "डेटा तक्ता लपवा",
@@ -475,7 +549,11 @@ export const mr: TranslationDictionary = {
     "कॅटलॉग नोंदी व्यवस्थापित करा, अपूर्ण घटक रचना तपासा, स्रोतासह औषध किमती पडताळा आणि CSV आयातीचे ऑडिट करा.",
   "adminPage.overviewErrorTitle": "ॲडमिन आढावा लोड होऊ शकला नाही",
   "adminPage.tabsAria": "ॲडमिन विभाग",
-  "adminPage.tabOverview": "आढावा आणि डेटा गुणवत्ता",
+  "adminPage.mobileNavAria": "मोबाइल ॲडमिन विभाग",
+  "adminPage.sidebarTitle": "ॲडमिन नेव्हिगेशन",
+  "adminPage.sectionsTrigger": "विभाग",
+  "adminPage.closeDrawerAria": "ॲडमिन विभाग मेनू बंद करा",
+  "adminPage.tabOverview": "आढावा आणि ऑडिट नोंद",
   "adminPage.tabCatalog": "औषधे आणि घटक रचना",
   "adminPage.tabPricing": "किंमत पडताळणी",
   "adminPage.tabImports": "डेटासेट आयात",
@@ -696,4 +774,222 @@ export const mr: TranslationDictionary = {
     "मागील सक्रिय किंमत नोंदी संग्रहित केल्या जातील (is_current = false), ही किंमत सक्रिय होईल आणि ऑडिट नोंद जतन केली जाईल.",
   "adminDialogs.confirmUpdatePrice": "निश्चित करा आणि किंमत अद्यतनित करा",
   "adminDialogs.reviewPriceUpdate": "किंमत अद्यतन तपासा",
+
+  // Government Healthcare Schemes Page
+  "schemesPage.pageTitle": "शासकीय आरोग्य योजना | DavaDisha",
+  "schemesPage.eyebrow": "अधिकृत सार्वजनिक आरोग्य माहिती",
+  "schemesPage.heading": "शासकीय आरोग्य योजना",
+  "schemesPage.subheading":
+    "भारत सरकारच्या अधिकृत पोर्टलवरून पडताळलेली प्रधानमंत्री भारतीय जनऔषधी परियोजना (PMBJP) आणि आयुष्मान भारत PM-JAY यांची माहिती मार्गदर्शिका.",
+  "schemesPage.privacyBannerTitle": "केवळ माहितीसाठी — गोपनीयता व पडताळणी सुरक्षा",
+  "schemesPage.independenceNoticeTitle": "स्वतंत्र माहिती मार्गदर्शिका — अधिकृत पोर्टलवर पडताळा",
+  "schemesPage.jumpNavAria": "शासकीय योजना जलद दुवे",
+  "schemesPage.pharmacyFinderCta": "जवळची फार्मसी शोधक उघडा",
+  "schemesPage.privacyBannerBody":
+    "DavaDisha कधीही आधार क्रमांक, OTP, रेशन कार्ड क्रमांक किंवा वैयक्तिक आरोग्य नोंदी संकलित करत नाही. खालील दुवे थेट भारत सरकारची अधिकृत पोर्टल उघडतात; DavaDisha योजना पात्रता, केंद्रातील औषध साठा, कॅशलेस मंजुरी, प्रतिपूर्ती किंवा आर्थिक बचतीची हमी देत नाही.",
+  "schemesPage.opensNewTabSr": "(अधिकृत शासकीय पोर्टल नवीन टॅबमध्ये उघडते)",
+  "schemesPage.sectionPurpose": "योजनेचा उद्देश",
+  "schemesPage.sectionBenefits": "मुख्य फायदे",
+  "schemesPage.sectionEligibility": "पात्रता मार्गदर्शन",
+  "schemesPage.sectionLimitations": "मर्यादा आणि महत्त्वाच्या सूचना",
+  "schemesPage.sectionAccess": "अधिकृतपणे लाभ कसा घ्यावा",
+  "schemesPage.sectionSources": "अधिकृत स्रोत आणि हेल्पलाइन",
+  "schemesPage.implementingAgencyLabel": "अंमलबजावणी संस्था:",
+  "schemesPage.helplineLabel": "टोल-फ्री हेल्पलाइन:",
+  "schemesPage.footerNoteTitle": "कृती करण्यापूर्वी अधिकृत खात्री करा",
+  "schemesPage.footerNoteBody":
+    "योजनेचे नियम, सूचीबद्ध रुग्णालये, पॅकेज दर आणि केंद्रातील औषध उपलब्धता केवळ PMBI (janaushadhi.gov.in) आणि राष्ट्रीय आरोग्य प्राधिकरण (nha.gov.in) मार्फत नियंत्रित केली जाते. वैद्यकीय निर्णयासाठी नेहमी पात्र डॉक्टर किंवा नोंदणीकृत फार्मासिस्टचा सल्ला घ्या.",
+  "schemesPage.searchMedicinesCta": "औषधे शोधा आणि तुलना करा",
+  "schemesPage.pmbjp.name": "प्रधानमंत्री भारतीय जनऔषधी परियोजना (PMBJP)",
+  "schemesPage.pmbjp.subtitle": "जन औषधी केंद्रांद्वारे परवडणाऱ्या दरात दर्जेदार जेनेरिक औषधे आणि शस्त्रक्रिया साहित्य",
+  "schemesPage.pmbjp.agency":
+    "फार्मास्युटिकल्स अँड मेडिकल डिव्हायसेस ब्युरो ऑफ इंडिया (PMBI), औषधनिर्माण विभाग, रसायने व खते मंत्रालय",
+  "schemesPage.pmbjp.purpose":
+    "देशभरातील विशेष जन औषधी केंद्रांद्वारे (PMBJK) नागरिकांना परवडणाऱ्या दरात दर्जेदार जेनेरिक औषधे, शस्त्रक्रिया साहित्य आणि वैद्यकीय उपकरणे उपलब्ध करून देणे.",
+  "schemesPage.pmbjp.benefit1":
+    "अधिकृत PMBJP संचामध्ये प्रमुख उपचार वर्गातील दर्जेदार जेनेरिक औषधे समाविष्ट असून, PMBI नुसार ती समतुल्य ब्रँडेड MRP पेक्षा साधारणतः 50% ते 80% स्वस्त असतात.",
+  "schemesPage.pmbjp.benefit2":
+    "ग्लुकोमीटर, रक्तदाब मापक, नेब्युलायझर आणि शस्त्रक्रियेचे साहित्य यांसारख्या वैद्यकीय साधनांचाही समावेश आहे.",
+  "schemesPage.pmbjp.benefit3":
+    "अचूक घटक रचना जुळल्यास नियमित व दीर्घकालीन उपचारांवरील औषधांचा खर्च कमी करण्यास मदत होते.",
+  "schemesPage.pmbjp.eligibility1":
+    "वैध डॉक्टरांच्या चिठ्ठीसह (कायद्यानुसार आवश्यक तेथे) किंवा सूचीबद्ध वस्तूंसाठी कोणताही नागरिक उत्पन्न किंवा रेशन कार्डशिवाय जन औषधी केंद्रातून किरकोळ औषधे खरेदी करू शकतो.",
+  "schemesPage.pmbjp.eligibility2":
+    "नवीन केंद्र सुरू करू इच्छिणारे नागरिक किंवा नोंदणीकृत फार्मासिस्ट (D.Pharm / B.Pharm) यांनी janaushadhi.gov.in वरील स्वतंत्र PMBI मार्गदर्शक तत्त्वे पूर्ण करणे आवश्यक आहे.",
+  "schemesPage.pmbjp.limitation1":
+    "प्रत्येक जन औषधी केंद्रावर साठा वेगवेगळा असू शकतो; DavaDisha किंवा PMBI यादीतील नोंदीमुळे स्थानिक दुकानातील उपलब्धतेची हमी मिळत नाही.",
+  "schemesPage.pmbjp.limitation2":
+    "PMBJP अंतर्गत किरकोळ फार्मसी खरेदीसाठी थेट देयक करावे लागते; ही रुग्णालयात दाखल विमा प्रतिपूर्ती योजना नाही.",
+  "schemesPage.pmbjp.limitation3":
+    "सक्रिय घटक, प्रमाण, एकके, औषधाचा प्रकार आणि रिलीज प्रकार तंतोतंत जुळत असतील तरच आणि डॉक्टर किंवा नोंदणीकृत फार्मासिस्टच्या सल्ल्यानेच पर्याय वापरावा.",
+  "schemesPage.pmbjp.access1":
+    "पडताळलेल्या PMBI MRP संदर्भांसह अचूक-घटक जन औषधी पर्याय पाहण्यासाठी DavaDisha वापरा.",
+  "schemesPage.pmbjp.access2":
+    "अधिकृत PMBJP केंद्र लोकेटर पोर्टल किंवा अधिकृत जन औषधी सुगम मोबाईल ॲपद्वारे जवळचे केंद्र शोधा.",
+  "schemesPage.pmbjp.access3":
+    "खरेदीपूर्वी केंद्रातील फार्मासिस्टकडून घटक रचना, प्रमाण, प्रकार आणि साठ्याची खात्री करा.",
+  "schemesPage.pmbjp.kendraLocatorCta": "अधिकृत केंद्र लोकेटर उघडा",
+  "schemesPage.pmbjp.portalLinkLabel": "PMBJP अधिकृत पोर्टल",
+  "schemesPage.pmbjp.kendraLinkLabel": "अधिकृत केंद्र लोकेटर",
+  "schemesPage.pmbjp.helplineNote": "सोमवार–शुक्रवार, सकाळी 9:30 – संध्याकाळी 6:00 IST (PMBI)",
+  "schemesPage.pmjay.name": "आयुष्मान भारत — प्रधानमंत्री जन आरोग्य योजना (AB PM-JAY)",
+  "schemesPage.pmjay.subtitle": "दुय्यम आणि तृतीयक रुग्णालयात दाखल उपचारांसाठी सार्वजनिक आरोग्य संरक्षण योजना",
+  "schemesPage.pmjay.agency":
+    "राष्ट्रीय आरोग्य प्राधिकरण (NHA), आरोग्य व कुटुंब कल्याण मंत्रालय, भारत सरकार",
+  "schemesPage.pmjay.purpose":
+    "भारतभरातील सूचीबद्ध शासकीय आणि खाजगी रुग्णालयांमध्ये दुय्यम व तृतीयक उपचारासाठी पात्र कुटुंबांना कॅशलेस आणि कागदपत्रविरहित आर्थिक संरक्षण देणे.",
+  "schemesPage.pmjay.benefit1":
+    "सूचीबद्ध रुग्णालयांमध्ये 1,900 हून अधिक वैद्यकीय व शस्त्रक्रिया पॅकेजसाठी प्रति पात्र कुटुंब प्रति वर्ष ₹5 लाखांपर्यंतचे आरोग्य संरक्षण.",
+  "schemesPage.pmjay.benefit2":
+    "पहिल्या दिवसापासून पूर्व-अस्तित्वातील आजारांचा समावेश तसेच NHA नियमांनुसार रुग्णालयात दाखल होण्यापूर्वी (3 दिवसांपर्यंत) आणि नंतरच्या (15 दिवसांपर्यंत) खर्चाचा समावेश.",
+  "schemesPage.pmjay.benefit3":
+    "संपूर्ण भारतात आंतरराज्य पोर्टेबिलिटी आणि 70 वर्षे व त्यावरील पात्र नागरिकांसाठी विशेष ज्येष्ठ नागरिक संरक्षण (आयुष्मान वय वंदना कार्ड).",
+  "schemesPage.pmjay.eligibility1":
+    "कुटुंबाची पात्रता केवळ अधिकृत NHA / SECC आणि राज्य/केंद्रशासित प्रदेश नियमांनुसार ठरते — DavaDisha पात्रता ठरवत नाही.",
+  "schemesPage.pmjay.eligibility2":
+    "70+ वयाचे नागरिक अधिकृत NHA पोर्टलवर आधारद्वारे वय पडताळू शकतात; CGHS, ECHS किंवा CAPF लाभार्थ्यांना दुहेरी सरकारी लाभ घेता येत नाही.",
+  "schemesPage.pmjay.eligibility3":
+    "DavaDisha वर आधार, फॅमिली ID किंवा रेशन कार्ड क्रमांक प्रविष्ट करू नका — पात्रता केवळ beneficiary.nha.gov.in वर किंवा आयुष्मान मित्र मदत कक्षात तपासा.",
+  "schemesPage.pmjay.limitation1":
+    "ही योजना प्रामुख्याने सूचीबद्ध रुग्णालयांतील दाखल (IPD) पॅकेजसाठी आहे — साधारणपणे स्वतंत्र बाह्यरुग्ण (OPD) मेडिकल स्टोअर औषध खरेदी समाविष्ट नसते.",
+  "schemesPage.pmjay.limitation2":
+    "कॅशलेस प्रवेश आणि प्रतिपूर्ती ही अधिकृत NHA पात्रता पडताळणी, आधार e-KYC, रुग्णालय सूचीबद्धता आणि पॅकेज मंजुरीवर अवलंबून असते.",
+  "schemesPage.pmjay.limitation3":
+    "DavaDisha पात्रता मंजुरी, उपचार परवानगी किंवा रुग्णालयातील खाटांच्या उपलब्धतेची हमी देऊ शकत नाही.",
+  "schemesPage.pmjay.access1":
+    "अधिकृत NHA लाभार्थी पोर्टल (beneficiary.nha.gov.in) किंवा अधिकृत आयुष्मान ॲप उघडा आणि OTP पडताळणीने लॉगिन करा.",
+  "schemesPage.pmjay.access2":
+    "शासकीय पोर्टलवर थेट कुटुंब पात्रता तपासा किंवा अधिकृत आयुष्मान मित्र कक्ष / कॉमन सर्व्हिस सेंटर (CSC) येथे मदत घ्या.",
+  "schemesPage.pmjay.access3":
+    "नियोजित उपचारापूर्वी अधिकृत NHA पोर्टल किंवा हेल्पलाइन 14555 वरून सूचीबद्ध रुग्णालय व पॅकेजची खात्री करा.",
+  "schemesPage.pmjay.beneficiaryCta": "PM-JAY लाभार्थी पोर्टल उघडा",
+  "schemesPage.pmjay.beneficiaryLinkLabel": "PM-JAY लाभार्थी पोर्टल",
+  "schemesPage.pmjay.nhaLinkLabel": "राष्ट्रीय आरोग्य प्राधिकरण (NHA) पोर्टल",
+  "schemesPage.pmjay.helplineNote": "24×7 टोल-फ्री राष्ट्रीय हेल्पलाइन (NHA)",
+
+  // Nearby Pharmacy Finder Page
+  "pharmaciesPage.pageTitle": "जवळची फार्मसी शोधा | DavaDisha",
+  "pharmaciesPage.eyebrow": "ट्रॅकिंगशिवाय दुकान शोध",
+  "pharmaciesPage.heading": "जवळची फार्मसी आणि जन औषधी केंद्र शोधक",
+  "pharmaciesPage.subheading":
+    "तुमचे शहर, परिसर, पिन कोड किंवा ऐच्छिक ब्राउझर लोकेशन वापरून जवळची मेडिकल स्टोअर्स आणि अधिकृत जन औषधी केंद्रे शोधा.",
+  "pharmaciesPage.privacyNoticeTitle": "लोकेशन इतिहास जतन केला जात नाही • साठ्याची थेट खात्री करा",
+  "pharmaciesPage.privacyNoticeBody":
+    "DavaDisha तुमचा लोकेशन इतिहास कधीही साठवत नाही, परवानगीशिवाय निर्देशांक पाठवत नाही आणि रिअल-टाइम औषध साठ्याचा दावा करत नाही. दुवे बाह्य Google Maps शोध किंवा अधिकृत PMBI केंद्र लोकेटर उघडतात — भेटीपूर्वी नेहमी फार्मसीकडे साठा, प्रमाण आणि प्रकाराची खात्री करा.",
+  "pharmaciesPage.contextMedicineTitle": "औषध शोध संदर्भ: {{medicine}}",
+  "pharmaciesPage.contextMedicineBody":
+    "कॅटलॉगमध्ये नोंद असणे म्हणजे दुकानात साठा असल्याची हमी नाही. भेटीपूर्वी फार्मसीमधील फार्मासिस्टकडे ब्रँड किंवा सक्रिय घटक, प्रमाण आणि प्रकाराची खात्री करून घ्या.",
+  "pharmaciesPage.contextJaBadge": "जन औषधी पर्याय उपलब्ध",
+  "pharmaciesPage.manualCardTitle": "शहर, परिसर किंवा पिन कोडद्वारे शोधा",
+  "pharmaciesPage.manualCardDesc":
+    "गोपनीयतेला प्राधान्य देणारा पर्याय — थेट नकाशा दुवे तयार करण्यासाठी भारतातील शहर, भाग किंवा 6-अंकी पिन कोड प्रविष्ट करा.",
+  "pharmaciesPage.locationLabel": "शहर, परिसर किंवा 6-अंकी पिन कोड",
+  "pharmaciesPage.locationPlaceholder": "उदा. अंधेरी वेस्ट मुंबई, इंदिरानगर बेंगळुरू किंवा 411001",
+  "pharmaciesPage.locationHint": "प्रविष्ट केलेले ठिकाण केवळ हे पान उघडे असेपर्यंत राहते आणि ब्राउझर स्टोरेजमध्ये जतन केले जात नाही.",
+  "pharmaciesPage.locationErrorMin": "कृपया शहर, परिसर किंवा पिन कोड प्रविष्ट करा (किमान 2 अक्षरे).",
+  "pharmaciesPage.manualSubmit": "दुकानांचे दुवे तयार करा",
+  "pharmaciesPage.clearManual": "साफ करा",
+  "pharmaciesPage.geoCardTitle": "ऐच्छिक ब्राउझर लोकेशन",
+  "pharmaciesPage.geoCardDesc":
+    "खाली क्लिक केल्यावरच ब्राउझर लोकेशन परवानगी मागितली जाते. निर्देशांक साफ करेपर्यंत केवळ या टॅबच्या मेमरीमध्येच राहतात.",
+  "pharmaciesPage.geoUseButton": "माझे सध्याचे लोकेशन वापरा",
+  "pharmaciesPage.geoLocating": "लोकेशन परवानगी मागत आहे...",
+  "pharmaciesPage.geoClearButton": "सध्याचे लोकेशन काढून टाका",
+  "pharmaciesPage.geoReady": "नकाशा शोधासाठी ब्राउझर लोकेशन तयार आहे (अंदाजे: {{lat}}, {{lng}}).",
+  "pharmaciesPage.geoUnsupported":
+    "येथे ब्राउझर जिओलोकेशन उपलब्ध नाही. कृपया या पानावरील शहर, परिसर किंवा पिन कोड शोध वापरा.",
+  "pharmaciesPage.geoPermissionDeniedTitle": "लोकेशन परवानगी नाकारली",
+  "pharmaciesPage.geoPermissionDeniedBody":
+    "तुमच्या ब्राउझरमध्ये लोकेशन प्रवेश नाकारला किंवा ब्लॉक केला आहे. कोणतीही माहिती जतन केलेली नाही — फार्मसी शोधण्यासाठी वरील शहर, परिसर किंवा पिन कोड शोध वापरा.",
+  "pharmaciesPage.geoUnavailableTitle": "लोकेशन निश्चित करता आले नाही",
+  "pharmaciesPage.geoUnavailableBody":
+    "तुमचे डिव्हाइस सध्याचे ठिकाण शोधू शकले नाही. कृपया शहर, परिसर किंवा पिन कोडद्वारे मॅन्युअल शोध वापरा.",
+  "pharmaciesPage.geoTimeoutTitle": "लोकेशन विनंतीची वेळ संपली",
+  "pharmaciesPage.geoTimeoutBody":
+    "GPS/नेटवर्क लोकेशन मिळण्यास जास्त वेळ लागला. कृपया शहर, परिसर किंवा पिन कोड स्वतः प्रविष्ट करा.",
+  "pharmaciesPage.resultsHeading": "\"{{target}}\" साठी नकाशा आणि अधिकृत केंद्र दुवे",
+  "pharmaciesPage.resultsHeadingCoords": "तुमच्या सध्याच्या ठिकाणाजवळील नकाशा आणि अधिकृत केंद्र दुवे",
+  "pharmaciesPage.resultsEmptyTitle": "ठिकाण प्रविष्ट करा किंवा ऐच्छिक जिओलोकेशन निवडा",
+  "pharmaciesPage.resultsEmptyDesc":
+    "कोणत्याही ट्रॅकिंग API कीशिवाय एन्कोड केलेले Google Maps शोध दुवे तयार करण्यासाठी शहर, परिसर किंवा पिन कोड प्रविष्ट करा किंवा एकदाच लोकेशन परवानगी द्या.",
+  "pharmaciesPage.openMapsSr": "(Google Maps नवीन टॅबमध्ये उघडते)",
+  "pharmaciesPage.pharmacyCardTitle": "जवळची मेडिकल स्टोअर्स आणि फार्मसी",
+  "pharmaciesPage.pharmacyCardDesc":
+    "तुमच्या निवडलेल्या भागाजवळील फार्मसींसाठी एन्कोड केलेला Google Maps शोध उघडतो. विशिष्ट औषधांचा थेट साठा ट्रॅक केला जात नाही.",
+  "pharmaciesPage.pharmacyCardCta": "Google Maps वर फार्मसी शोधा",
+  "pharmaciesPage.jaCardTitle": "जवळची जन औषधी केंद्रे",
+  "pharmaciesPage.jaCardDesc":
+    "तुमच्या निवडलेल्या भागाजवळील प्रधानमंत्री भारतीय जनऔषधी केंद्रांसाठी एन्कोड केलेला Google Maps शोध उघडतो.",
+  "pharmaciesPage.jaCardCta": "Maps वर जन औषधी केंद्रे शोधा",
+  "pharmaciesPage.officialCardTitle": "अधिकृत PMBI केंद्र लोकेटर पोर्टल",
+  "pharmaciesPage.officialCardDesc":
+    "janaushadhi.gov.in वर थेट अधिकृत केंद्रांचे पत्ते, राज्य/जिल्हा याद्या आणि अधिकृत PMBI माहिती पडताळा.",
+  "pharmaciesPage.officialCardCta": "अधिकृत PMBI केंद्र लोकेटर उघडा",
+  "pharmaciesPage.generalStoreLabel": "किरकोळ फार्मसी / मेडिकल स्टोअर",
+  "pharmaciesPage.janAushadhiDistinctionLabel": "PMBJP किफायतशीर जेनेरिक केंद्र",
+  "pharmaciesPage.officialPortalLabel": "अधिकृत शासकीय निर्देशिका",
+  "pharmaciesPage.stockReminder":
+    "साठा सूचना: जाण्यापूर्वी नोंदणीकृत फार्मासिस्टकडे फोनवरून किंवा प्रत्यक्ष सध्याचा साठा, प्रमाण आणि प्रकाराची खात्री नक्की करा.",
+
+  // Shared Login & Registration Page
+  "loginPage.pageTitle": "साइन इन किंवा खाते तयार करा | DavaDisha",
+  "loginPage.eyebrow": "एकत्रित DavaDisha खाते",
+  "loginPage.signInTab": "साइन इन",
+  "loginPage.registerTab": "नवीन खाते तयार करा",
+  "loginPage.signInHeading": "DavaDisha मध्ये साइन इन करा",
+  "loginPage.signInSub": "तुमच्या ईमेल आणि पासवर्डसह साइन इन करा.",
+  "loginPage.registerHeading": "DavaDisha खाते तयार करा",
+  "loginPage.registerSub": "तुलना जतन करण्यासाठी वैयक्तिक खाते तयार करा.",
+  "loginPage.nameLabel": "पूर्ण नाव",
+  "loginPage.namePlaceholder": "उदा. आशा कुलकर्णी",
+  "loginPage.emailLabel": "ईमेल पत्ता",
+  "loginPage.emailPlaceholder": "you@example.com",
+  "loginPage.passwordLabel": "पासवर्ड",
+  "loginPage.passwordRule": "किमान 8 अक्षरे (कमाल 72 UTF-8 बाइट्स).",
+  "loginPage.showPassword": "पासवर्ड दाखवा",
+  "loginPage.hidePassword": "पासवर्ड लपवा",
+  "loginPage.signInButton": "साइन इन करा",
+  "loginPage.signingIn": "साइन इन होत आहे...",
+  "loginPage.registerButton": "खाते तयार करा",
+  "loginPage.registering": "खाते तयार होत आहे...",
+  "loginPage.errorTitle": "प्रमाणीकरण त्रुटी",
+  "loginPage.validationName": "कृपया तुमचे पूर्ण नाव प्रविष्ट करा (किमान 2 अक्षरे).",
+  "loginPage.validationEmail": "कृपया वैध ईमेल पत्ता प्रविष्ट करा.",
+  "loginPage.validationPasswordSignIn": "कृपया तुमचा पासवर्ड प्रविष्ट करा.",
+  "loginPage.validationPasswordRegister": "पासवर्ड 8 ते 72 UTF-8 बाइट्स दरम्यान असावा.",
+  "loginPage.publicBrowseNote":
+    "शोध, तुलना, फार्मसी आणि योजना साइन इन न करता वापरता येतात. प्रशासक विद्यमान तपशिलांनी साइन इन करा.",
+  "loginPage.adminNote":
+    "विद्यमान प्रशासक तपशिलांनी थेट ॲडमिन डॅशबोर्ड उघडतो.",
+  "loginPage.backHome": "मुख्यपृष्ठावर परत जा",
+  "savingsPage.authRequiredTitle": "तुमची जतन केलेली तुलना आणि बचत इतिहास पाहण्यासाठी साइन इन करा",
+  "savingsPage.authRequiredDesc":
+    "वैयक्तिक जतन केलेल्या तुलना आणि मासिक बचत माहिती केवळ तुमच्या प्रमाणित खात्यापुरती मर्यादित असते. ऐतिहासिक निनावी नोंदी कधीही दाखवल्या जात नाहीत.",
+  "savingsPage.signInCta": "साइन इन किंवा खाते तयार करा",
+  "comparePage.signInToSave": "जतन करण्यासाठी साइन इन करा",
+  "comparePage.signInSaveHint":
+    "तुलना आणि प्रति-युनिट किमती सार्वजनिक आहेत. वैयक्तिक बचत डॅशबोर्डवर जतन करण्यासाठी साइन इन करा.",
+  "adminPage.signInRedirectDesc":
+    "कॅटलॉग, किंमत आणि आयात नियंत्रणे उघडण्यासाठी सामायिक लॉगिन पानावर अधिकृत प्रशासक खात्यासह साइन इन करा.",
+  "adminPage.goToLogin": "साइन इन पानावर जा",
+  "seo.homeTitle": "DavaDisha — परवडणारे औषध शोध आणि जन औषधी तुलना",
+  "seo.homeDesc": "भारतातील ब्रँडेड, जेनेरिक आणि जन औषधी (PMBI) औषधे शोधा, सक्रिय घटकानुसार किमती तपासा, प्रिस्क्रिप्शन स्कॅन करा आणि जवळच्या फार्मसी शोधा.",
+  "seo.searchTitle": "औषध शोध परिणाम — DavaDisha",
+  "seo.searchDesc": "ब्रँड किंवा सक्रिय घटकानुसार औषधे पहा, जन औषधी व जेनेरिक स्रोत निवडा आणि पॅक किमती तपासा.",
+  "seo.detailsTitle": "औषध घटक आणि किंमत तपशील — DavaDisha",
+  "seo.detailsDesc": "सक्रिय घटक, ताकद, डोस प्रकार, सूचीबद्ध पॅक किंमत, युनिट किंमत आणि स्रोत माहिती पहा.",
+  "seo.compareTitle": "समान घटक पर्याय तुलना — DavaDisha",
+  "seo.compareDesc": "समान सक्रिय घटकांची जेनेरिक आणि जन औषधी औषधे युनिट किमतीनुसार वैद्यकीय इशाऱ्यासह तुलना करा.",
+  "seo.prescriptionTitle": "प्रिस्क्रिप्शन OCR स्कॅनर — DavaDisha",
+  "seo.prescriptionDesc": "प्रिस्क्रिप्शन इमेज किंवा PDF मधून मेमरीमध्ये औषधांची नावे काढा, स्वतः तपासा आणि पर्याय पहा.",
+  "seo.pharmaciesTitle": "जवळची फार्मसी आणि जन औषधी केंद्र शोधक — DavaDisha",
+  "seo.pharmaciesDesc": "शहर, परिसर, पिन कोड किंवा ऐच्छिक स्थान परवानगीद्वारे जवळची फार्मसी व PMBI जन औषधी केंद्रे शोधा.",
+  "seo.schemesTitle": "शासकीय आरोग्य योजना (PMBJP आणि AB PM-JAY) — DavaDisha",
+  "seo.schemesDesc": "प्रधानमंत्री भारतीय जनऔषधी परियोजना आणि आयुष्मान भारत PM-JAY बद्दल अधिकृत माहिती, हेल्पलाइन आणि पोर्टल दुवे पहा.",
+  "seo.savingsTitle": "वैयक्तिक बचत डॅशबोर्ड — DavaDisha",
+  "seo.savingsDesc": "जतन केलेल्या औषध तुलना आणि अंदाजे बचतीचा वैयक्तिक खाते अहवाल.",
+  "seo.loginTitle": "साइन इन किंवा खाते तयार करा — DavaDisha",
+  "seo.loginDesc": "जतन केलेल्या तुलना किंवा अधिकृत प्रशासक साधने वापरण्यासाठी साइन इन करा.",
+  "seo.adminTitle": "ॲडमिन कॅटलॉग कार्यक्षेत्र — DavaDisha",
+  "seo.adminDesc": "औषध कॅटलॉग पडताळणी आणि डेटासेट आयातीसाठी मर्यादित प्रशासक कार्यक्षेत्र.",
 };

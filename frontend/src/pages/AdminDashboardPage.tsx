@@ -1,19 +1,28 @@
-import { Eye, EyeOff, Lock, LogOut, ShieldCheck } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
+import {
+  FileSpreadsheet,
+  LayoutDashboard,
+  Lock,
+  LogOut,
+  Menu,
+  Pill,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
+import { useAuth } from "@/auth/AuthContext";
 import { AdminCatalogTab } from "@/components/admin/AdminCatalogTab";
 import { MedicineFormDialog, PriceUpdateDialog } from "@/components/admin/AdminDialogs";
 import { AdminImportsTab } from "@/components/admin/AdminImportsTab";
 import { AdminOverviewTab } from "@/components/admin/AdminOverviewTab";
-import { ErrorStateCard, LoadingCardGrid } from "@/components/medicine/StatusStates";
 import { PageLayout } from "@/components/layout/PageLayout";
+import { ErrorStateCard, LoadingCardGrid } from "@/components/medicine/StatusStates";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/i18n";
-import { getLocalizedApiErrorMessage, getLocalizedVerificationLabel } from "@/i18n/helpers";
+import { formatLocalizedNumber, getLocalizedVerificationLabel } from "@/i18n/helpers";
 import {
   type AdminMedicinesParams,
   ApiError,
@@ -21,8 +30,6 @@ import {
   fetchAdminImportHistory,
   fetchAdminMedicines,
   fetchAdminOverview,
-  fetchCurrentAuthUser,
-  loginAdmin,
   updateAdminMedicine,
   updateAdminMedicinePrice,
   uploadAdminDatasetImport,
@@ -36,32 +43,21 @@ import type {
   AdminOverviewResponse,
   AdminPriceUpdatePayload,
   AdminQualityFilter,
-  AuthUser,
   ImportDatasetFormat,
 } from "@/types/medicine";
 
-const ADMIN_TOKEN_STORAGE_KEY = "davadisha_admin_jwt";
 type AdminTab = "overview" | "catalog" | "pricing" | "imports";
 
 export function AdminDashboardPage() {
-  const { t } = useLanguage();
-  const emailId = useId();
-  const passwordId = useId();
+  const { intlLocale, t } = useLanguage();
+  const { token, user: currentUser, authLoading: authChecking, isAdmin, logout } = useAuth();
+  const navigate = useNavigate();
+  const mobileDrawerId = useId();
+  const mobileDrawerTitleId = useId();
+  const mobileDrawerRef = useRef<HTMLDialogElement>(null);
 
-  const [token, setToken] = useState<string | null>(() => {
-    try {
-      return window.sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
-    } catch {
-      return null;
-    }
-  });
-  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
-  const [authChecking, setAuthChecking] = useState<boolean>(Boolean(token));
-  const [loginEmail, setLoginEmail] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [loginLoading, setLoginLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
@@ -72,6 +68,7 @@ export function AdminDashboardPage() {
   const [medicinesData, setMedicinesData] = useState<AdminMedicineListResponse | null>(null);
   const [medicinesLoading, setMedicinesLoading] = useState(false);
   const [medicinesError, setMedicinesError] = useState<unknown>(null);
+  const loadedMedicinesKeyRef = useRef<string | null>(null);
 
   const [importBatches, setImportBatches] = useState<AdminDataImportBatch[]>([]);
   const [actionBanner, setActionBanner] = useState<string | null>(null);
@@ -84,49 +81,32 @@ export function AdminDashboardPage() {
   const [priceDialogMedicine, setPriceDialogMedicine] = useState<AdminMedicineRow | null>(null);
   const [dialogSubmitting, setDialogSubmitting] = useState(false);
 
-  const clearSession = useCallback((message?: string) => {
-    try {
-      window.sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
-    } catch {
-      // Ignore storage error
+  useEffect(() => {
+    const drawer = mobileDrawerRef.current;
+    if (!drawer) return;
+    if (mobileNavOpen && !drawer.open) {
+      drawer.showModal();
+    } else if (!mobileNavOpen && drawer.open) {
+      drawer.close();
     }
-    setToken(null);
-    setCurrentUser(null);
-    setOverview(null);
-    setMedicinesData(null);
-    setImportBatches([]);
-    if (message) setAuthError(message);
-  }, []);
+  }, [mobileNavOpen]);
+
+  const clearSession = useCallback(
+    (message?: string) => {
+      loadedMedicinesKeyRef.current = null;
+      setOverview(null);
+      setMedicinesData(null);
+      setImportBatches([]);
+      setMobileNavOpen(false);
+      if (message) setAuthError(message);
+      logout();
+    },
+    [logout]
+  );
 
   useEffect(() => {
     document.title = t("adminPage.pageTitle");
   }, [t]);
-
-  // Validate stored token on mount or token change
-  useEffect(() => {
-    if (!token) {
-      setAuthChecking(false);
-      setCurrentUser(null);
-      return;
-    }
-    const controller = new AbortController();
-    setAuthChecking(true);
-    fetchCurrentAuthUser(token, controller.signal)
-      .then((user) => {
-        if (user.role !== "admin") {
-          clearSession(t("adminPage.roleRequired"));
-          return;
-        }
-        setCurrentUser(user);
-        setAuthError(null);
-      })
-      .catch((err) => {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        clearSession(t("adminPage.sessionExpired"));
-      })
-      .finally(() => setAuthChecking(false));
-    return () => controller.abort();
-  }, [token, clearSession, t]);
 
   const loadOverviewAndImports = useCallback(
     (activeToken: string, signal?: AbortSignal) => {
@@ -155,12 +135,17 @@ export function AdminDashboardPage() {
 
   const loadMedicines = useCallback(
     (activeToken: string, params: AdminMedicinesParams, signal?: AbortSignal) => {
+      const cacheKey = JSON.stringify(params);
       setMedicinesLoading(true);
       setMedicinesError(null);
       fetchAdminMedicines(activeToken, params, signal)
-        .then((res) => setMedicinesData(res))
+        .then((res) => {
+          loadedMedicinesKeyRef.current = cacheKey;
+          setMedicinesData(res);
+        })
         .catch((err) => {
           if (err instanceof DOMException && err.name === "AbortError") return;
+          loadedMedicinesKeyRef.current = null;
           if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
             clearSession(err.message);
             return;
@@ -180,40 +165,18 @@ export function AdminDashboardPage() {
   }, [token, currentUser, loadOverviewAndImports]);
 
   useEffect(() => {
-    if (!token || !currentUser || currentUser.role !== "admin") return;
+    if (!token || !currentUser || !isAdmin) return;
     if (activeTab !== "catalog" && activeTab !== "pricing") return;
+    const cacheKey = JSON.stringify(medicineParams);
+    if (loadedMedicinesKeyRef.current === cacheKey) return;
     const controller = new AbortController();
     loadMedicines(token, medicineParams, controller.signal);
     return () => controller.abort();
-  }, [token, currentUser, activeTab, medicineParams, loadMedicines]);
-
-  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setAuthError(null);
-    setLoginLoading(true);
-    try {
-      const res = await loginAdmin(loginEmail.trim(), loginPassword);
-      if (res.user.role !== "admin") {
-        setAuthError(t("adminPage.roleDeniedError"));
-        return;
-      }
-      try {
-        window.sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, res.access_token);
-      } catch {
-        // Ignore storage error
-      }
-      setLoginPassword("");
-      setToken(res.access_token);
-      setCurrentUser(res.user);
-    } catch (err) {
-      setAuthError(getLocalizedApiErrorMessage(err, t, t("adminPage.signInFailed")));
-    } finally {
-      setLoginLoading(false);
-    }
-  };
+  }, [token, currentUser, isAdmin, activeTab, medicineParams, loadMedicines]);
 
   const refreshAllAdminViews = () => {
     if (!token) return;
+    loadedMedicinesKeyRef.current = null;
     loadOverviewAndImports(token);
     if (activeTab === "catalog" || activeTab === "pricing") {
       loadMedicines(token, medicineParams);
@@ -293,6 +256,7 @@ export function AdminDashboardPage() {
 
   const switchTab = (nextTab: AdminTab) => {
     setActiveTab(nextTab);
+    setMobileNavOpen(false);
     if (nextTab === "pricing" && (!medicineParams.qualityFilter || medicineParams.qualityFilter === "all")) {
       setMedicineParams((prev) => ({
         ...prev,
@@ -308,6 +272,19 @@ export function AdminDashboardPage() {
     }
   };
 
+  const pendingPricingCount = overview
+    ? overview.unverified_prices_count + overview.pending_review_prices_count
+    : null;
+
+  const navItems = [
+    { key: "overview" as const, label: t("adminPage.tabOverview"), icon: LayoutDashboard, count: null },
+    { key: "catalog" as const, label: t("adminPage.tabCatalog"), icon: Pill, count: null },
+    { key: "pricing" as const, label: t("adminPage.tabPricing"), icon: ShieldCheck, count: pendingPricingCount },
+    { key: "imports" as const, label: t("adminPage.tabImports"), icon: FileSpreadsheet, count: null },
+  ];
+
+  const activeNavItem = navItems.find((item) => item.key === activeTab) ?? navItems[0];
+
   return (
     <PageLayout>
       {authChecking ? (
@@ -317,191 +294,283 @@ export function AdminDashboardPage() {
           </h1>
           <LoadingCardGrid count={2} />
         </div>
-      ) : !currentUser || !token ? (
-        <div className="mx-auto max-w-md py-6">
-          <Card>
-            <CardHeader className="space-y-2">
-              <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">
-                <Lock className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-                <span>{t("adminPage.restrictedAccess")}</span>
-              </div>
-              <CardTitle>
-                <h1 id="main-heading" tabIndex={-1} className="text-2xl font-bold text-slate-900">
-                  {t("adminPage.loginTitle")}
-                </h1>
-              </CardTitle>
-              <CardDescription>
-                {t("adminPage.loginSubtitle")}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleLogin} className="space-y-4">
-                {authError && (
-                  <Alert variant="error" role="alert">
-                    <AlertTitle>{t("adminPage.authRequiredTitle")}</AlertTitle>
-                    <AlertDescription>{authError}</AlertDescription>
-                  </Alert>
-                )}
+      ) : !currentUser || !token || !isAdmin ? (
+        <section className="mx-auto max-w-lg rounded-lg border border-[#D5E0DA] bg-white p-5 sm:p-8">
+          <div className="space-y-4">
+            <div className="inline-flex w-fit items-center gap-1.5 rounded-md border border-[#E3C8AE] bg-[#FBF4EC] px-3 py-1 text-xs font-semibold text-[#8A4B12]">
+              <Lock className="h-3.5 w-3.5 text-[#8A4B12]" aria-hidden="true" />
+              <span>{t("adminPage.restrictedAccess")}</span>
+            </div>
+            <h1 id="main-heading" tabIndex={-1} className="text-2xl font-bold text-[#172F27]">
+              {t("adminPage.loginTitle")}
+            </h1>
+            <p className="text-sm leading-relaxed text-[#485D55]">
+              {currentUser && !isAdmin ? t("adminPage.roleRequired") : t("adminPage.signInRedirectDesc")}
+            </p>
 
-                <div className="space-y-1.5">
-                  <label htmlFor={emailId} className="block text-xs font-medium text-slate-700">
-                    {t("adminPage.emailLabel")}
-                  </label>
-                  <Input
-                    id={emailId}
-                    name="email"
-                    type="email"
-                    required
-                    autoComplete="username"
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
-                    placeholder={t("adminPage.emailPlaceholder")}
-                  />
-                </div>
+            {authError && (
+              <Alert variant="error" role="alert">
+                <AlertTitle>{t("adminPage.authRequiredTitle")}</AlertTitle>
+                <AlertDescription>{authError}</AlertDescription>
+              </Alert>
+            )}
 
-                <div className="space-y-1.5">
-                  <label htmlFor={passwordId} className="block text-xs font-medium text-slate-700">
-                    {t("adminPage.passwordLabel")}
-                  </label>
-                  <div className="relative flex items-center gap-2">
-                    <Input
-                      id={passwordId}
-                      name="password"
-                      type={showPassword ? "text" : "password"}
-                      required
-                      autoComplete="current-password"
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
-                      className="pr-10"
-                    />
-                    <button
-                      type="button"
-                      aria-pressed={showPassword}
-                      aria-label={showPassword ? t("adminPage.hidePassword") : t("adminPage.showPassword")}
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
-                    >
-                      {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
-                    </button>
-                  </div>
-                </div>
-
-                <Button type="submit" disabled={loginLoading} className="min-h-[44px] w-full">
-                  {loginLoading ? t("adminPage.signingIn") : t("adminPage.signIn")}
+            {currentUser && !isAdmin ? (
+              <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap">
+                <Link
+                  to="/"
+                  className="inline-flex min-h-[48px] touch-manipulation items-center justify-center rounded-lg bg-[#145C46] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0F4635]"
+                >
+                  {t("loginPage.backHome")}
+                </Link>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    logout();
+                    navigate("/login", { state: { from: "/admin" } });
+                  }}
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <span>{t("nav.signOut")}</span>
                 </Button>
-              </form>
-            </CardContent>
-          </Card>
-        </div>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap">
+                <Link
+                  to="/login"
+                  state={{ from: "/admin" }}
+                  className="inline-flex min-h-[48px] touch-manipulation items-center justify-center rounded-lg bg-[#145C46] px-5 py-2 text-sm font-semibold text-white hover:bg-[#0F4635]"
+                >
+                  {t("adminPage.goToLogin")}
+                </Link>
+                <Link
+                  to="/"
+                  className="inline-flex min-h-[48px] touch-manipulation items-center justify-center rounded-lg border border-[#6E857D] bg-white px-4 py-2 text-sm font-semibold text-[#172F27] hover:bg-[#EAF2ED]"
+                >
+                  {t("loginPage.backHome")}
+                </Link>
+              </div>
+            )}
+          </div>
+        </section>
       ) : (
         <div className="space-y-6">
-          {/* Admin Header */}
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
-            <div className="space-y-1">
+          {/* Workspace Header */}
+          <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#D5E0DA] pb-5">
+            <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="emerald">
                   <ShieldCheck className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
                   {t("adminPage.adminBadge")}
                 </Badge>
-                <span className="text-xs text-slate-600">{currentUser.email}</span>
+                <span className="break-all text-xs text-[#485D55]">{currentUser.email}</span>
               </div>
-              <h1 id="main-heading" tabIndex={-1} className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              <h1
+                id="main-heading"
+                tabIndex={-1}
+                className="text-2xl font-bold tracking-tight text-[#172F27] sm:text-3xl"
+              >
                 {t("adminPage.heading")}
               </h1>
-              <p className="text-sm text-slate-600">
-                {t("adminPage.subheading")}
-              </p>
+              <p className="max-w-3xl text-sm leading-relaxed text-[#485D55]">{t("adminPage.subheading")}</p>
             </div>
 
-            <Button type="button" variant="outline" onClick={() => clearSession()}>
-              <LogOut className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              {t("adminPage.signOut")}
+            <div className="hidden lg:block">
+              <Button type="button" variant="outline" onClick={() => clearSession()}>
+                <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t("adminPage.signOut")}</span>
+              </Button>
+            </div>
+          </header>
+
+          {/* Mobile & Narrow Tablet Navigation Trigger Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#D5E0DA] bg-white p-3 lg:hidden">
+            <Button
+              type="button"
+              variant="secondary"
+              aria-expanded={mobileNavOpen}
+              aria-controls={mobileDrawerId}
+              onClick={() => setMobileNavOpen(true)}
+            >
+              <Menu className="h-4 w-4 shrink-0 text-[#145C46]" aria-hidden="true" />
+              <span>{t("adminPage.sectionsTrigger")}</span>
+            </Button>
+
+            <span className="min-w-0 truncate text-sm font-semibold text-[#172F27]">
+              {activeNavItem.label}
+            </span>
+
+            <Button type="button" variant="outline" size="sm" onClick={() => clearSession()}>
+              <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">{t("adminPage.signOut")}</span>
             </Button>
           </div>
 
-          {actionBanner && (
-            <Alert variant="success" role="status">
-              <AlertTitle>{t("adminPage.actionRecorded")}</AlertTitle>
-              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                <span>{actionBanner}</span>
-                <button
-                  type="button"
-                  onClick={() => setActionBanner(null)}
-                  className="text-xs font-semibold underline"
-                >
-                  {t("adminPage.dismiss")}
-                </button>
-              </AlertDescription>
-            </Alert>
-          )}
+          {/* Mobile Responsive Modal Drawer (< 1024px) */}
+          <dialog
+            ref={mobileDrawerRef}
+            id={mobileDrawerId}
+            aria-labelledby={mobileDrawerTitleId}
+            onClose={() => setMobileNavOpen(false)}
+            onClick={(e) => {
+              if (e.target === mobileDrawerRef.current) {
+                setMobileNavOpen(false);
+              }
+            }}
+            className="m-0 h-full max-h-none w-[min(86vw,20rem)] border-r border-[#D5E0DA] bg-white p-0 text-[#172F27] shadow-2xl backdrop:bg-[#172F27]/45 lg:hidden"
+          >
+            <div className="flex h-full flex-col justify-between p-4">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2 border-b border-[#D5E0DA] pb-3">
+                  <div>
+                    <p id={mobileDrawerTitleId} className="text-sm font-bold text-[#172F27]">
+                      {t("adminPage.sidebarTitle")}
+                    </p>
+                    <p className="truncate text-xs text-[#485D55]">{currentUser.email}</p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    autoFocus
+                    aria-label={t("adminPage.closeDrawerAria")}
+                    onClick={() => setMobileNavOpen(false)}
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </div>
 
-          {/* Section Switcher */}
-          <nav aria-label={t("adminPage.tabsAria")} className="flex flex-wrap gap-2">
-            {(
-              [
-                ["overview", t("adminPage.tabOverview")],
-                ["catalog", t("adminPage.tabCatalog")],
-                ["pricing", t("adminPage.tabPricing")],
-                ["imports", t("adminPage.tabImports")],
-              ] as const
-            ).map(([tabKey, label]) => {
-              const isCurrent = activeTab === tabKey;
-              return (
-                <button
-                  key={tabKey}
-                  type="button"
-                  aria-current={isCurrent ? "page" : undefined}
-                  onClick={() => switchTab(tabKey)}
-                  className={
-                    isCurrent
-                      ? "min-h-[44px] rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm"
-                      : "min-h-[44px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                  }
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </nav>
+                <nav aria-label={t("adminPage.mobileNavAria")} className="space-y-1.5">
+                  {navItems.map((item) => {
+                    const Icon = item.icon;
+                    const isCurrent = activeTab === item.key;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        aria-current={isCurrent ? "page" : undefined}
+                        onClick={() => switchTab(item.key)}
+                        className={
+                          isCurrent
+                            ? "flex min-h-[48px] w-full items-center justify-between gap-2 rounded-lg border border-[#B8CEC2] bg-[#EAF2ED] px-3.5 py-2.5 text-left text-sm font-semibold text-[#145C46]"
+                            : "flex min-h-[48px] w-full items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-left text-sm font-medium text-[#172F27] hover:bg-[#F6F8F5]"
+                        }
+                      >
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {item.count !== null && item.count > 0 && (
+                          <span className="rounded-full bg-[#FBF4EC] px-2 py-0.5 text-xs font-semibold tabular-nums text-[#8A4B12] ring-1 ring-inset ring-[#E3C8AE]">
+                            {formatLocalizedNumber(item.count, intlLocale)}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
 
-          {/* Active Tab Body */}
-          {activeTab === "overview" && (
-            <>
-              {overviewLoading && <LoadingCardGrid count={4} />}
-              {!overviewLoading && Boolean(overviewError) && (
-                <ErrorStateCard
-                  title={t("adminPage.overviewErrorTitle")}
-                  error={overviewError}
-                  onRetry={() => loadOverviewAndImports(token)}
+              <div className="border-t border-[#D5E0DA] pt-3">
+                <Button type="button" variant="outline" className="w-full" onClick={() => clearSession()}>
+                  <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{t("adminPage.signOut")}</span>
+                </Button>
+              </div>
+            </div>
+          </dialog>
+
+          {/* Main Admin Workspace: Desktop Internal Sidebar + Content */}
+          <div className="grid gap-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:items-start">
+            <div className="hidden rounded-lg border border-[#D5E0DA] bg-white p-3 lg:sticky lg:top-24 lg:block">
+              <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-[#485D55]">
+                {t("adminPage.sidebarTitle")}
+              </p>
+              <nav aria-label={t("adminPage.tabsAria")} className="space-y-1">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const isCurrent = activeTab === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      aria-current={isCurrent ? "page" : undefined}
+                      onClick={() => switchTab(item.key)}
+                      className={
+                        isCurrent
+                          ? "flex min-h-[48px] w-full items-center justify-between gap-2 rounded-lg border border-[#B8CEC2] bg-[#EAF2ED] px-3 py-2 text-left text-sm font-semibold text-[#145C46] transition-colors"
+                          : "flex min-h-[48px] w-full items-center justify-between gap-2 rounded-lg border border-transparent px-3 py-2 text-left text-sm font-medium text-[#172F27] transition-colors hover:bg-[#F6F8F5]"
+                      }
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="leading-snug">{item.label}</span>
+                      </span>
+                      {item.count !== null && item.count > 0 && (
+                        <span className="shrink-0 rounded-full bg-[#FBF4EC] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#8A4B12] ring-1 ring-inset ring-[#E3C8AE]">
+                          {formatLocalizedNumber(item.count, intlLocale)}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+
+            <div className="min-w-0 space-y-6">
+              {actionBanner && (
+                <Alert variant="success" role="status">
+                  <AlertTitle>{t("adminPage.actionRecorded")}</AlertTitle>
+                  <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                    <span>{actionBanner}</span>
+                    <button
+                      type="button"
+                      onClick={() => setActionBanner(null)}
+                      className="min-h-[36px] text-xs font-semibold underline"
+                    >
+                      {t("adminPage.dismiss")}
+                    </button>
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {activeTab === "overview" && (
+                <>
+                  {overviewLoading && <LoadingCardGrid count={4} />}
+                  {!overviewLoading && Boolean(overviewError) && (
+                    <ErrorStateCard
+                      title={t("adminPage.overviewErrorTitle")}
+                      error={overviewError}
+                      onRetry={() => loadOverviewAndImports(token)}
+                    />
+                  )}
+                  {!overviewLoading && !overviewError && overview && (
+                    <AdminOverviewTab overview={overview} onSelectQualityQueue={jumpToQualityQueue} />
+                  )}
+                </>
+              )}
+
+              {(activeTab === "catalog" || activeTab === "pricing") && (
+                <AdminCatalogTab
+                  mode={activeTab}
+                  data={medicinesData}
+                  loading={medicinesLoading}
+                  error={medicinesError}
+                  params={medicineParams}
+                  onChangeParams={setMedicineParams}
+                  onRetry={() => loadMedicines(token, medicineParams)}
+                  onOpenCreate={() => setMedDialogState({ open: true, mode: "create", medicine: null })}
+                  onOpenEdit={(med) => setMedDialogState({ open: true, mode: "edit", medicine: med })}
+                  onOpenPriceUpdate={(med) => setPriceDialogMedicine(med)}
                 />
               )}
-              {!overviewLoading && !overviewError && overview && (
-                <AdminOverviewTab overview={overview} onSelectQualityQueue={jumpToQualityQueue} />
+
+              {activeTab === "imports" && (
+                <AdminImportsTab batches={importBatches} onUploadImport={handleUploadImport} />
               )}
-            </>
-          )}
-
-          {(activeTab === "catalog" || activeTab === "pricing") && (
-            <AdminCatalogTab
-              mode={activeTab}
-              data={medicinesData}
-              loading={medicinesLoading}
-              error={medicinesError}
-              params={medicineParams}
-              onChangeParams={setMedicineParams}
-              onRetry={() => loadMedicines(token, medicineParams)}
-              onOpenCreate={() => setMedDialogState({ open: true, mode: "create", medicine: null })}
-              onOpenEdit={(med) => setMedDialogState({ open: true, mode: "edit", medicine: med })}
-              onOpenPriceUpdate={(med) => setPriceDialogMedicine(med)}
-            />
-          )}
-
-          {activeTab === "imports" && (
-            <AdminImportsTab batches={importBatches} onUploadImport={handleUploadImport} />
-          )}
+            </div>
+          </div>
 
           {/* Modal Dialogs */}
           <MedicineFormDialog

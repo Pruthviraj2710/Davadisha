@@ -6,7 +6,6 @@ import { CategoryBadge } from "@/components/medicine/CategoryBadge";
 import { EmptyStateCard, ErrorStateCard, LoadingCardGrid } from "@/components/medicine/StatusStates";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useLanguage } from "@/i18n";
@@ -84,120 +83,114 @@ export function AdminCatalogTab({
   return (
     <div className="space-y-6">
       {/* Search, Quality Filters & Add CTA */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">
-                {mode === "catalog"
-                  ? t("adminCatalog.catalogTitle")
-                  : t("adminCatalog.pricingTitle")}
-              </h2>
-              <p className="text-xs text-slate-600">
-                {mode === "catalog"
-                  ? t("adminCatalog.catalogDesc")
-                  : t("adminCatalog.pricingDesc")}
-              </p>
-            </div>
-            <Button type="button" onClick={onOpenCreate}>
-              <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              {t("adminCatalog.addMedicine")}
-            </Button>
+      <section className="space-y-5 rounded-lg border border-[#D5E0DA] bg-white p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-[#172F27]">
+              {mode === "catalog" ? t("adminCatalog.catalogTitle") : t("adminCatalog.pricingTitle")}
+            </h2>
+            <p className="mt-1 text-xs text-[#485D55] sm:text-sm">
+              {mode === "catalog" ? t("adminCatalog.catalogDesc") : t("adminCatalog.pricingDesc")}
+            </p>
           </div>
+          <Button type="button" onClick={onOpenCreate}>
+            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t("adminCatalog.addMedicine")}</span>
+          </Button>
+        </div>
 
-          <search>
-            <form onSubmit={handleSubmit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
-              <div className="space-y-1 lg:col-span-2">
-                <label htmlFor={searchInputId} className="block text-xs font-medium text-slate-700">
-                  {t("adminCatalog.searchLabel")}
+        <search>
+          <form onSubmit={handleSubmit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
+            <div className="space-y-1.5 sm:col-span-2">
+              <label htmlFor={searchInputId} className="block text-xs font-medium text-[#485D55]">
+                {t("adminCatalog.searchLabel")}
+              </label>
+              <Input
+                id={searchInputId}
+                type="search"
+                value={draftQ}
+                onChange={(e) => setDraftQ(e.target.value)}
+                placeholder={t("adminCatalog.searchPlaceholder")}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor={categorySelectId} className="block text-xs font-medium text-[#485D55]">
+                {t("adminCatalog.categoryLabel")}
+              </label>
+              <select
+                id={categorySelectId}
+                value={draftCategory}
+                onChange={(e) => setDraftCategory(e.target.value)}
+                className="flex min-h-[48px] w-full rounded-lg border border-[#6E857D] bg-white px-3 py-2 text-sm text-[#172F27]"
+              >
+                <option value="all">{t("adminCatalog.allCategories")}</option>
+                <option value="branded">{t("category.branded")}</option>
+                <option value="generic">{t("category.generic")}</option>
+                <option value="jan_aushadhi">{t("category.jan_aushadhi_short")}</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor={qualitySelectId} className="block text-xs font-medium text-[#485D55]">
+                {t("adminCatalog.qualityLabel")}
+              </label>
+              <select
+                id={qualitySelectId}
+                value={draftQuality}
+                onChange={(e) => setDraftQuality(e.target.value as AdminQualityFilter)}
+                className="flex min-h-[48px] w-full rounded-lg border border-[#6E857D] bg-white px-3 py-2 text-sm text-[#172F27]"
+              >
+                <option value="all">{t("adminCatalog.allRecords")}</option>
+                <option value="missing_composition">{t("adminCatalog.qMissingComposition")}</option>
+                <option value="missing_pack">{t("adminCatalog.qMissingPack")}</option>
+                <option value="unverified_price">{t("adminCatalog.qUnverifiedPrice")}</option>
+                <option value="pending_review_price">{t("adminCatalog.qPendingReviewPrice")}</option>
+                <option value="verified_price">{t("adminCatalog.qVerifiedPrice")}</option>
+                <option value="missing_price">{t("adminCatalog.qMissingPrice")}</option>
+                <option value="discontinued">{t("adminCatalog.qDiscontinued")}</option>
+              </select>
+            </div>
+
+            {mode === "pricing" ? (
+              <div className="space-y-1.5">
+                <label htmlFor={sourceInputId} className="block text-xs font-medium text-[#485D55]">
+                  {t("adminCatalog.priceSourceLabel")}
                 </label>
                 <Input
-                  id={searchInputId}
-                  type="search"
-                  value={draftQ}
-                  onChange={(e) => setDraftQ(e.target.value)}
-                  placeholder={t("adminCatalog.searchPlaceholder")}
+                  id={sourceInputId}
+                  value={draftSource}
+                  onChange={(e) => setDraftSource(e.target.value)}
+                  placeholder={t("adminCatalog.priceSourcePlaceholder")}
                 />
               </div>
-
-              <div className="space-y-1">
-                <label htmlFor={categorySelectId} className="block text-xs font-medium text-slate-700">
-                  {t("adminCatalog.categoryLabel")}
+            ) : (
+              <div className="space-y-1.5">
+                <label htmlFor={verificationSelectId} className="block text-xs font-medium text-[#485D55]">
+                  {t("adminCatalog.priceStatusLabel")}
                 </label>
                 <select
-                  id={categorySelectId}
-                  value={draftCategory}
-                  onChange={(e) => setDraftCategory(e.target.value)}
-                  className="flex min-h-[44px] w-full rounded-lg border border-input bg-white px-3 py-2 text-sm text-slate-900"
+                  id={verificationSelectId}
+                  value={draftVerification}
+                  onChange={(e) => setDraftVerification(e.target.value as VerificationStatus | "")}
+                  className="flex min-h-[48px] w-full rounded-lg border border-[#6E857D] bg-white px-3 py-2 text-sm text-[#172F27]"
                 >
-                  <option value="all">{t("adminCatalog.allCategories")}</option>
-                  <option value="branded">{t("category.branded")}</option>
-                  <option value="generic">{t("category.generic")}</option>
-                  <option value="jan_aushadhi">{t("category.jan_aushadhi_short")}</option>
+                  <option value="">{t("adminCatalog.anyStatus")}</option>
+                  <option value="verified">{t("verification.verified")}</option>
+                  <option value="pending_review">{t("verification.pending_review")}</option>
+                  <option value="unverified">{t("verification.unverified")}</option>
+                  <option value="deprecated">{t("verification.deprecated")}</option>
                 </select>
               </div>
+            )}
 
-              <div className="space-y-1">
-                <label htmlFor={qualitySelectId} className="block text-xs font-medium text-slate-700">
-                  {t("adminCatalog.qualityLabel")}
-                </label>
-                <select
-                  id={qualitySelectId}
-                  value={draftQuality}
-                  onChange={(e) => setDraftQuality(e.target.value as AdminQualityFilter)}
-                  className="flex min-h-[44px] w-full rounded-lg border border-input bg-white px-3 py-2 text-sm text-slate-900"
-                >
-                  <option value="all">{t("adminCatalog.allRecords")}</option>
-                  <option value="missing_composition">{t("adminCatalog.qMissingComposition")}</option>
-                  <option value="missing_pack">{t("adminCatalog.qMissingPack")}</option>
-                  <option value="unverified_price">{t("adminCatalog.qUnverifiedPrice")}</option>
-                  <option value="pending_review_price">{t("adminCatalog.qPendingReviewPrice")}</option>
-                  <option value="verified_price">{t("adminCatalog.qVerifiedPrice")}</option>
-                  <option value="missing_price">{t("adminCatalog.qMissingPrice")}</option>
-                  <option value="discontinued">{t("adminCatalog.qDiscontinued")}</option>
-                </select>
-              </div>
-
-              {mode === "pricing" ? (
-                <div className="space-y-1">
-                  <label htmlFor={sourceInputId} className="block text-xs font-medium text-slate-700">
-                    {t("adminCatalog.priceSourceLabel")}
-                  </label>
-                  <Input
-                    id={sourceInputId}
-                    value={draftSource}
-                    onChange={(e) => setDraftSource(e.target.value)}
-                    placeholder={t("adminCatalog.priceSourcePlaceholder")}
-                  />
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  <label htmlFor={verificationSelectId} className="block text-xs font-medium text-slate-700">
-                    {t("adminCatalog.priceStatusLabel")}
-                  </label>
-                  <select
-                    id={verificationSelectId}
-                    value={draftVerification}
-                    onChange={(e) => setDraftVerification(e.target.value as VerificationStatus | "")}
-                    className="flex min-h-[44px] w-full rounded-lg border border-input bg-white px-3 py-2 text-sm text-slate-900"
-                  >
-                    <option value="">{t("adminCatalog.anyStatus")}</option>
-                    <option value="verified">{t("verification.verified")}</option>
-                    <option value="pending_review">{t("verification.pending_review")}</option>
-                    <option value="unverified">{t("verification.unverified")}</option>
-                    <option value="deprecated">{t("verification.deprecated")}</option>
-                  </select>
-                </div>
-              )}
-
-              <Button type="submit" className="min-h-[44px]">
-                <Search className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                {t("adminCatalog.applyFilter")}
-              </Button>
-            </form>
-          </search>
-        </CardContent>
-      </Card>
+            <Button type="submit">
+              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t("adminCatalog.applyFilter")}</span>
+            </Button>
+          </form>
+        </search>
+      </section>
 
       {loading && <LoadingCardGrid count={4} />}
 
@@ -211,12 +204,16 @@ export function AdminCatalogTab({
 
       {!loading && !error && data && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#485D55]">
             <span className="tabular-nums">
               {t("adminCatalog.showingPrefix")}{" "}
-              <strong>{formatLocalizedNumber(data.items.length, intlLocale)}</strong>{" "}
+              <strong className="font-semibold text-[#172F27]">
+                {formatLocalizedNumber(data.items.length, intlLocale)}
+              </strong>{" "}
               {t("adminCatalog.showingOf")}{" "}
-              <strong>{formatLocalizedNumber(data.total, intlLocale)}</strong>{" "}
+              <strong className="font-semibold text-[#172F27]">
+                {formatLocalizedNumber(data.total, intlLocale)}
+              </strong>{" "}
               {t("adminCatalog.showingMatchingSuffix")}
             </span>
             <span className="tabular-nums">
@@ -248,7 +245,7 @@ export function AdminCatalogTab({
                 tabIndex={0}
                 role="region"
                 aria-labelledby={tableCaptionId}
-                className="hidden overflow-x-auto rounded-xl border border-slate-200 md:block"
+                className="hidden overflow-x-auto rounded-lg border border-[#D5E0DA] bg-white lg:block"
               >
                 <Table>
                   <caption id={tableCaptionId} className="sr-only">
@@ -270,43 +267,43 @@ export function AdminCatalogTab({
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Link
                               to={`/medicines/${med.id}`}
-                              className="font-semibold text-slate-900 hover:text-emerald-800 hover:underline"
+                              className="font-semibold text-[#172F27] hover:text-[#145C46] hover:underline"
                             >
                               {med.brand_name}
                             </Link>
                             <CategoryBadge category={med.category} />
                             {med.is_discontinued && <Badge variant="amber">{t("common.discontinued")}</Badge>}
                           </div>
-                          <p className="text-xs text-slate-600">
+                          <p className="text-xs text-[#485D55]">
                             ID #{med.id} &middot; {med.manufacturer_name || t("common.manufacturerUnavailable")}
                           </p>
                         </TableCell>
 
                         <TableCell className="max-w-xs space-y-1 text-xs">
-                          <p className="text-slate-800">{med.composition_summary || t("adminCatalog.noCompRecorded")}</p>
+                          <p className="text-[#172F27]">{med.composition_summary || t("adminCatalog.noCompRecorded")}</p>
                           {med.has_complete_composition ? (
-                            <span className="inline-flex items-center gap-1 text-emerald-800">
-                              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span className="inline-flex items-center gap-1 font-medium text-[#145C46]">
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                               {t("adminCatalog.completeHash")}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 font-medium text-amber-800">
-                              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span className="inline-flex items-center gap-1 font-medium text-[#8A4B12]">
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                               {med.composition_issue || t("adminCatalog.incompleteComp")}
                             </span>
                           )}
                         </TableCell>
 
-                        <TableCell className="text-xs text-slate-700">
+                        <TableCell className="text-xs text-[#172F27]">
                           <div>{med.dosage_form || t("adminCatalog.formMissing")}</div>
-                          <div className="text-slate-500">{med.pack_label || t("adminCatalog.packMissing")}</div>
+                          <div className="text-[#485D55]">{med.pack_label || t("adminCatalog.packMissing")}</div>
                         </TableCell>
 
                         <TableCell className="space-y-1 text-xs">
                           {med.current_price ? (
                             <>
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-semibold tabular-nums text-slate-900">
+                                <span className="font-semibold tabular-nums text-[#172F27]">
                                   {formatLocalizedCurrency(
                                     med.current_price.selling_price ?? med.current_price.mrp,
                                     med.current_price.currency,
@@ -326,8 +323,8 @@ export function AdminCatalogTab({
                                   </Badge>
                                 )}
                               </div>
-                              <div className="text-slate-600">{med.current_price.source}</div>
-                              <div className="flex items-center gap-2 text-[11px] text-slate-500">
+                              <div className="text-[#485D55]">{med.current_price.source}</div>
+                              <div className="flex items-center gap-2 text-[11px] text-[#485D55]">
                                 <span>
                                   {formatLocalizedDate(
                                     med.current_price.last_updated,
@@ -339,8 +336,8 @@ export function AdminCatalogTab({
                                   <a
                                     href={med.current_price.source_url}
                                     target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-0.5 text-emerald-800 underline"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-0.5 font-semibold text-[#145C46] underline"
                                   >
                                     {t("adminCatalog.sourceLink")} <ExternalLink className="h-3 w-3" aria-hidden="true" />
                                   </a>
@@ -348,19 +345,19 @@ export function AdminCatalogTab({
                               </div>
                             </>
                           ) : (
-                            <span className="text-slate-500">{t("common.priceUnavailable")}</span>
+                            <span className="text-[#485D55]">{t("common.priceUnavailable")}</span>
                           )}
                         </TableCell>
 
                         <TableCell>
-                          <div className="flex flex-wrap gap-1.5">
+                          <div className="flex flex-col gap-1.5">
                             <Button type="button" variant="outline" size="sm" onClick={() => onOpenEdit(med)}>
-                              <Edit3 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                              {t("adminCatalog.edit")}
+                              <Edit3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span>{t("adminCatalog.edit")}</span>
                             </Button>
                             <Button type="button" variant="secondary" size="sm" onClick={() => onOpenPriceUpdate(med)}>
-                              <IndianRupee className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                              {t("adminCatalog.priceBtn")}
+                              <IndianRupee className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span>{t("adminCatalog.priceBtn")}</span>
                             </Button>
                           </div>
                         </TableCell>
@@ -370,70 +367,70 @@ export function AdminCatalogTab({
                 </Table>
               </div>
 
-              {/* Mobile Stacked Cards */}
-              <div className="grid gap-4 md:hidden">
+              {/* Mobile & Tablet Stacked Rows */}
+              <ul className="grid list-none gap-3 p-0 lg:hidden">
                 {data.items.map((med) => (
-                  <Card key={med.id}>
-                    <CardContent className="space-y-3 p-4 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <CategoryBadge category={med.category} />
-                        {med.current_price?.verified ? (
-                          <Badge variant="emerald">{t("common.verifiedPrice")}</Badge>
-                        ) : (
-                          <Badge variant="amber">
-                            {med.current_price?.verification_status
-                              ? getLocalizedVerificationLabel(
-                                  med.current_price.verification_status,
-                                  t,
-                                  t("common.unverified")
-                                )
-                              : t("common.noPrice")}
-                          </Badge>
-                        )}
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900">{med.brand_name}</p>
-                        <p className="text-slate-600">
-                          {med.manufacturer_name || t("common.manufacturerUnavailable")}
-                        </p>
-                      </div>
-                      <p className="text-slate-800">{med.composition_summary || t("adminCatalog.noCompRecorded")}</p>
-                      {!med.has_complete_composition && (
-                        <p className="font-medium text-amber-800">
-                          {med.composition_issue || t("adminCatalog.incompleteComp")}
-                        </p>
+                  <li key={med.id} className="space-y-3 rounded-lg border border-[#D5E0DA] bg-white p-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <CategoryBadge category={med.category} />
+                      {med.current_price?.verified ? (
+                        <Badge variant="emerald">{t("common.verifiedPrice")}</Badge>
+                      ) : (
+                        <Badge variant="amber">
+                          {med.current_price?.verification_status
+                            ? getLocalizedVerificationLabel(
+                                med.current_price.verification_status,
+                                t,
+                                t("common.unverified")
+                              )
+                            : t("common.noPrice")}
+                        </Badge>
                       )}
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => onOpenEdit(med)}>
-                          {t("adminCatalog.editRecord")}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          className="flex-1"
-                          onClick={() => onOpenPriceUpdate(med)}
-                        >
-                          {t("adminCatalog.updatePriceBtn")}
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
+                    </div>
+                    <div>
+                      <p className="break-words text-sm font-semibold text-[#172F27]">{med.brand_name}</p>
+                      <p className="text-[#485D55]">
+                        {med.manufacturer_name || t("common.manufacturerUnavailable")}
+                      </p>
+                    </div>
+                    <p className="break-words text-[#172F27]">
+                      {med.composition_summary || t("adminCatalog.noCompRecorded")}
+                    </p>
+                    {!med.has_complete_composition && (
+                      <p className="font-medium text-[#8A4B12]">
+                        {med.composition_issue || t("adminCatalog.incompleteComp")}
+                      </p>
+                    )}
+                    <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+                      <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => onOpenEdit(med)}>
+                        {t("adminCatalog.editRecord")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => onOpenPriceUpdate(med)}
+                      >
+                        {t("adminCatalog.updatePriceBtn")}
+                      </Button>
+                    </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
 
               {/* Pagination */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#D5E0DA] pt-4">
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
+                  size="default"
                   disabled={currentPage <= 1}
                   onClick={() => onChangeParams({ ...params, page: currentPage - 1 })}
                 >
                   {t("common.previous")}
                 </Button>
-                <span className="text-xs text-slate-600 tabular-nums">
+                <span className="text-xs font-medium text-[#485D55] tabular-nums sm:text-sm">
                   {t("common.pageOf", {
                     page: formatLocalizedNumber(currentPage, intlLocale),
                     total: formatLocalizedNumber(totalPages, intlLocale),
@@ -442,7 +439,7 @@ export function AdminCatalogTab({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
+                  size="default"
                   disabled={currentPage >= totalPages}
                   onClick={() => onChangeParams({ ...params, page: currentPage + 1 })}
                 >

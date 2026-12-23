@@ -31,11 +31,13 @@ export function MedicineSearchBar({
   const [suggestions, setSuggestions] = useState<MedicineSuggestionItem[]>([]);
   const [didYouMean, setDidYouMean] = useState<SpellingSuggestionItem[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [allowSuggest, setAllowSuggest] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const abortControllerRef = useRef<AbortController | null>(null);
-  const skipNextFetchRef = useRef(Boolean(initialQuery.trim()));
   const lastInitialQueryRef = useRef(initialQuery);
   const listboxId = useId();
   const navigate = useNavigate();
@@ -47,7 +49,7 @@ export function MedicineSearchBar({
   useEffect(() => {
     if (initialQuery !== lastInitialQueryRef.current) {
       lastInitialQueryRef.current = initialQuery;
-      skipNextFetchRef.current = true;
+      setAllowSuggest(false);
       setValue(initialQuery);
       setIsOpen(false);
       setActiveIndex(-1);
@@ -58,8 +60,7 @@ export function MedicineSearchBar({
     const trimmed = value.trim();
     abortControllerRef.current?.abort();
 
-    if (skipNextFetchRef.current) {
-      skipNextFetchRef.current = false;
+    if (!allowSuggest) {
       setLoadingSuggestions(false);
       return;
     }
@@ -85,7 +86,7 @@ export function MedicineSearchBar({
           setSuggestions(res.suggestions.slice(0, 8));
           setDidYouMean(res.did_you_mean ?? []);
           setActiveIndex(-1);
-          setIsOpen(true);
+          setIsOpen(document.activeElement === inputRef.current);
           setLoadingSuggestions(false);
         })
         .catch((err: unknown) => {
@@ -101,7 +102,7 @@ export function MedicineSearchBar({
       window.clearTimeout(timer);
       abortControllerRef.current?.abort();
     };
-  }, [value]);
+  }, [value, allowSuggest]);
 
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {
@@ -124,6 +125,11 @@ export function MedicineSearchBar({
   const showDropdown =
     isOpen && value.trim().length >= 2 && (loadingSuggestions || suggestions.length > 0 || didYouMean.length > 0);
 
+  useEffect(() => {
+    if (!showDropdown || activeIndex < 0) return;
+    optionRefs.current[activeIndex]?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex, showDropdown]);
+
   const triggerSearch = (searchQuery: string) => {
     const trimmed = searchQuery.trim();
     if (!trimmed) {
@@ -131,7 +137,7 @@ export function MedicineSearchBar({
       return;
     }
     abortControllerRef.current?.abort();
-    skipNextFetchRef.current = true;
+    setAllowSuggest(false);
     setIsOpen(false);
     setActiveIndex(-1);
     setValidationError(null);
@@ -144,7 +150,7 @@ export function MedicineSearchBar({
 
   const handleSelectMedicine = (item: MedicineSuggestionItem) => {
     abortControllerRef.current?.abort();
-    skipNextFetchRef.current = true;
+    setAllowSuggest(false);
     setValue(item.name);
     setIsOpen(false);
     setActiveIndex(-1);
@@ -153,7 +159,7 @@ export function MedicineSearchBar({
   };
 
   const handleSelectSpelling = (hint: SpellingSuggestionItem) => {
-    skipNextFetchRef.current = true;
+    setAllowSuggest(false);
     setValue(hint.label);
     triggerSearch(hint.text);
   };
@@ -216,13 +222,13 @@ export function MedicineSearchBar({
   const matchBadgeMeta = (matchType: MedicineSuggestionItem["match_type"]) => {
     switch (matchType) {
       case "exact":
-        return { label: t("searchBar.matchExact"), cls: "bg-teal-50 text-teal-800 border-teal-200" };
+        return { label: t("searchBar.matchExact"), cls: "bg-[#EAF2ED] text-[#145C46] border-[#B8CEC2]" };
       case "prefix":
-        return { label: t("searchBar.matchPrefix"), cls: "bg-slate-100 text-slate-700 border-slate-200" };
+        return { label: t("searchBar.matchPrefix"), cls: "bg-[#F6F8F5] text-[#172F27] border-[#D5E0DA]" };
       case "substring":
-        return { label: t("searchBar.matchSubstring"), cls: "bg-slate-100 text-slate-700 border-slate-200" };
+        return { label: t("searchBar.matchSubstring"), cls: "bg-[#F6F8F5] text-[#485D55] border-[#D5E0DA]" };
       case "fuzzy":
-        return { label: t("searchBar.matchFuzzy"), cls: "bg-amber-50 text-amber-900 border-amber-200" };
+        return { label: t("searchBar.matchFuzzy"), cls: "bg-[#FBF4EC] text-[#8A4B12] border-[#E3C8AE]" };
     }
   };
 
@@ -234,21 +240,23 @@ export function MedicineSearchBar({
   return (
     <search ref={containerRef}>
       <form onSubmit={handleSubmit} noValidate className="space-y-2">
-        <label htmlFor={inputId} className="block text-sm font-medium text-slate-800">
+        <label htmlFor={inputId} className="block text-sm font-semibold text-[#172F27]">
           {resolvedLabel}
         </label>
         <div className="flex flex-col gap-2.5 sm:flex-row">
           <div className="relative flex-1">
             <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#485D55]"
               aria-hidden="true"
             />
             <Input
+              ref={inputRef}
               id={inputId}
               name="q"
               type="search"
               value={value}
               onChange={(event) => {
+                setAllowSuggest(true);
                 setValue(event.target.value);
                 if (validationError) setValidationError(null);
               }}
@@ -275,7 +283,7 @@ export function MedicineSearchBar({
             />
             {loadingSuggestions && (
               <Loader2
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-teal-700"
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-[#145C46]"
                 aria-hidden="true"
               />
             )}
@@ -285,62 +293,89 @@ export function MedicineSearchBar({
                 id={listboxId}
                 role="listbox"
                 aria-label={t("searchBar.suggestionsAria")}
-                className="absolute left-0 right-0 top-full z-40 mt-1.5 max-h-[26rem] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl"
+                className="absolute left-0 right-0 top-full z-40 mt-1.5 max-h-[min(60dvh,24rem)] overflow-y-auto overscroll-contain rounded-lg border border-[#C6D8CE] bg-white shadow-lg"
               >
                 {loadingSuggestions && suggestions.length === 0 && didYouMean.length === 0 && (
-                  <div className="flex items-center gap-2 px-4 py-3 text-sm text-slate-600">
-                    <Loader2 className="h-4 w-4 animate-spin text-teal-700" aria-hidden="true" />
-                    <span>{t("searchBar.loadingSuggestions")}</span>
+                  <div className="space-y-2.5 p-4" aria-busy="true">
+                    <div className="flex items-center gap-2 text-sm text-[#485D55]">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#145C46]" aria-hidden="true" />
+                      <span>{t("searchBar.loadingSuggestions")}</span>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="h-4 w-3/5 animate-pulse rounded bg-[#EAF2ED]" aria-hidden="true" />
+                      <div className="h-3 w-4/5 animate-pulse rounded bg-[#F6F8F5]" aria-hidden="true" />
+                    </div>
                   </div>
                 )}
 
                 {suggestions.length > 0 && (
-                  <ul className="divide-y divide-slate-100">
-                    {suggestions.map((item, idx) => {
-                      const isActive = idx === activeIndex;
-                      const badge = matchBadgeMeta(item.match_type);
-                      return (
-                        <li
-                          key={item.id}
-                          id={`${listboxId}-opt-${idx}`}
-                          role="option"
-                          aria-selected={isActive}
-                        >
-                          <button
-                            type="button"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onMouseEnter={() => setActiveIndex(idx)}
-                            onClick={() => handleSelectMedicine(item)}
-                            className={`flex min-h-[44px] w-full flex-col gap-1 px-4 py-2.5 text-left transition ${
-                              isActive ? "bg-teal-50/90" : "hover:bg-slate-50"
-                            }`}
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-semibold text-slate-900">{item.name}</span>
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {item.strength && (
-                                  <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800">
-                                    {item.strength}
+                  <div>
+                    <div className="border-b border-[#D5E0DA] bg-[#F6F8F5] px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#485D55]">
+                      {t("searchBar.matchingMedicines")}
+                    </div>
+                    <ul role="none" className="divide-y divide-[#D5E0DA]/70">
+                      {suggestions.map((item, idx) => {
+                        const isActive = idx === activeIndex;
+                        const badge = matchBadgeMeta(item.match_type);
+                        return (
+                          <li key={item.id} role="presentation">
+                            <button
+                              ref={(el) => {
+                                optionRefs.current[idx] = el;
+                              }}
+                              id={`${listboxId}-opt-${idx}`}
+                              role="option"
+                              aria-selected={isActive}
+                              type="button"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onPointerEnter={(e) => {
+                                if (e.pointerType === "mouse") {
+                                  setActiveIndex(idx);
+                                }
+                              }}
+                              onClick={() => handleSelectMedicine(item)}
+                              className={`flex min-h-[52px] w-full touch-manipulation flex-col gap-1 px-4 py-2.5 text-left transition-colors ${
+                                isActive ? "bg-[#EAF2ED]" : "hover:bg-[#F6F8F5] active:bg-[#EAF2ED]"
+                              }`}
+                            >
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <span className="break-words text-sm font-semibold text-[#172F27] sm:text-[15px]">
+                                    {item.name}
                                   </span>
-                                )}
-                                <span className={`rounded border px-2 py-0.5 text-[11px] font-medium ${badge.cls}`}>
-                                  {badge.label}
-                                </span>
+                                  {item.dosage_form && (
+                                    <span className="ml-2 text-xs font-normal text-[#485D55]">
+                                      {item.dosage_form}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                                  {item.strength && (
+                                    <span className="tabular-nums rounded-md border border-[#C6D8CE] bg-[#EAF2ED] px-2 py-0.5 text-xs font-semibold text-[#145C46]">
+                                      {item.strength}
+                                    </span>
+                                  )}
+                                  <span className={`rounded border px-2 py-0.5 text-[11px] font-medium ${badge.cls}`}>
+                                    {badge.label}
+                                  </span>
+                                </div>
                               </div>
-                            </div>
-                            {item.composition && (
-                              <p className="line-clamp-1 text-xs text-slate-600">{item.composition}</p>
-                            )}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                              {item.composition && (
+                                <p className="line-clamp-2 break-words text-xs leading-relaxed text-[#485D55]">
+                                  {item.composition}
+                                </p>
+                              )}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
                 )}
 
                 {didYouMean.length > 0 && (
-                  <div className="border-t border-amber-100 bg-amber-50/70 px-4 py-3">
-                    <p className="text-xs font-semibold text-amber-950">{t("searchBar.didYouMean")}</p>
+                  <div className="border-t border-[#E3C8AE] bg-[#FBF4EC] px-4 py-3">
+                    <p className="text-xs font-semibold text-[#8A4B12]">{t("searchBar.didYouMean")}</p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {didYouMean.map((hint, offset) => {
                         const idx = suggestions.length + offset;
@@ -348,43 +383,50 @@ export function MedicineSearchBar({
                         return (
                           <button
                             key={`${hint.kind}-${hint.text}`}
+                            ref={(el) => {
+                              optionRefs.current[idx] = el;
+                            }}
                             id={`${listboxId}-opt-${idx}`}
                             role="option"
                             aria-selected={isActive}
                             type="button"
                             onMouseDown={(e) => e.preventDefault()}
-                            onMouseEnter={() => setActiveIndex(idx)}
+                            onPointerEnter={(e) => {
+                              if (e.pointerType === "mouse") {
+                                setActiveIndex(idx);
+                              }
+                            }}
                             onClick={() => handleSelectSpelling(hint)}
-                            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                            className={`inline-flex min-h-[44px] touch-manipulation items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${
                               isActive
-                                ? "border-teal-700 bg-teal-50 text-teal-900 ring-2 ring-teal-600/30"
-                                : "border-amber-300 bg-white text-teal-800 hover:border-teal-600 hover:bg-teal-50"
+                                ? "border-[#145C46] bg-[#EAF2ED] text-[#145C46] ring-2 ring-[#145C46]/25"
+                                : "border-[#E3C8AE] bg-white text-[#145C46] hover:border-[#145C46] hover:bg-[#EAF2ED] active:bg-[#EAF2ED]"
                             }`}
                           >
                             <span>{hint.label}</span>
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                            <span className="rounded bg-[#F6F8F5] px-1.5 py-0.5 text-[10px] font-medium text-[#485D55]">
                               {hint.kind === "ingredient" ? t("searchBar.kindIngredient") : t("searchBar.kindBrand")}
                             </span>
                           </button>
                         );
                       })}
                     </div>
-                    <p className="mt-2 text-[11px] leading-relaxed text-amber-900">
+                    <p className="mt-2 text-xs leading-relaxed text-[#8A4B12]">
                       {t("searchBar.spellingSafetyNote")}
                     </p>
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/90 px-4 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#D5E0DA] bg-[#F6F8F5] px-4 py-1.5">
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => triggerSearch(value)}
-                    className="inline-flex min-h-[44px] items-center text-xs font-semibold text-teal-800 hover:underline"
+                    className="inline-flex min-h-[48px] touch-manipulation items-center text-left text-xs font-semibold text-[#145C46] hover:underline"
                   >
                     {t("searchBar.searchAllFor", { query: value.trim() })}
                   </button>
-                  <span className="hidden text-[11px] text-slate-500 sm:inline">
+                  <span className="hidden text-[11px] text-[#485D55] sm:inline">
                     {t("searchBar.keyboardHint")}
                   </span>
                 </div>
@@ -400,11 +442,11 @@ export function MedicineSearchBar({
             ? t("searchBar.resultsAnnounce", { count: suggestions.length })
             : ""}
         </p>
-        <p id={helpId} className="text-xs text-slate-600">
+        <p id={helpId} className="text-xs text-[#485D55]">
           {t("searchBar.helpText")}
         </p>
         {validationError && (
-          <p id={`${helpId}-err`} role="alert" className="text-xs font-medium text-red-700">
+          <p id={`${helpId}-err`} role="alert" className="text-xs font-semibold text-red-700">
             {validationError}
           </p>
         )}

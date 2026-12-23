@@ -1,8 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { en, type TranslationDictionary, type TranslationKey } from "@/i18n/en";
-import { hi } from "@/i18n/hi";
-import { mr } from "@/i18n/mr";
 import {
   DEFAULT_LOCALE,
   isSupportedLocale,
@@ -11,11 +9,46 @@ import {
   type SupportedLocale,
 } from "@/i18n/types";
 
-const DICTIONARIES: Record<SupportedLocale, TranslationDictionary> = {
+const loadedDictionaries: Partial<Record<SupportedLocale, TranslationDictionary>> = {
   en,
-  hi,
-  mr,
 };
+
+const inFlightDictionaryLoads: Partial<Record<SupportedLocale, Promise<TranslationDictionary>>> = {};
+
+export function loadLocaleDictionary(locale: SupportedLocale): Promise<TranslationDictionary> {
+  const existing = loadedDictionaries[locale];
+  if (existing) {
+    return Promise.resolve(existing);
+  }
+  const active = inFlightDictionaryLoads[locale];
+  if (active) {
+    return active;
+  }
+
+  let loader: Promise<TranslationDictionary>;
+  if (locale === "hi") {
+    loader = import("@/i18n/hi").then((mod) => mod.hi);
+  } else if (locale === "mr") {
+    loader = import("@/i18n/mr").then((mod) => mod.mr);
+  } else {
+    loadedDictionaries.en = en;
+    return Promise.resolve(en);
+  }
+
+  const wrapped = loader
+    .then((dict) => {
+      loadedDictionaries[locale] = dict;
+      delete inFlightDictionaryLoads[locale];
+      return dict;
+    })
+    .catch((err) => {
+      delete inFlightDictionaryLoads[locale];
+      throw err;
+    });
+
+  inFlightDictionaryLoads[locale] = wrapped;
+  return wrapped;
+}
 
 export type TranslationVars = Record<string, string | number>;
 
@@ -49,7 +82,7 @@ function interpolate(template: string, vars?: TranslationVars): string {
 }
 
 export function translate(locale: SupportedLocale, key: TranslationKey, vars?: TranslationVars): string {
-  const dict = DICTIONARIES[locale];
+  const dict = loadedDictionaries[locale];
   const candidate = dict?.[key];
   const raw = typeof candidate === "string" && candidate.length > 0 ? candidate : en[key];
   return interpolate(raw, vars);
@@ -77,22 +110,41 @@ export function LanguageProvider({
   initialLocale?: SupportedLocale;
 }) {
   const [locale, setLocaleState] = useState<SupportedLocale>(() => initialLocale ?? readStoredLocale());
+  const [dictVersion, setDictVersion] = useState(0);
 
-  const setLocale = useCallback((nextLocale: SupportedLocale) => {
-    const safeLocale = isSupportedLocale(nextLocale) ? nextLocale : DEFAULT_LOCALE;
-    setLocaleState(safeLocale);
-    writeStoredLocale(safeLocale);
+  const ensureLocaleLoaded = useCallback((target: SupportedLocale) => {
+    if (loadedDictionaries[target]) return;
+    void loadLocaleDictionary(target)
+      .then(() => {
+        setDictVersion((prev) => prev + 1);
+      })
+      .catch(() => {
+        // Safe fallback to English dictionary when locale chunk fails to fetch
+      });
   }, []);
 
+  const setLocale = useCallback(
+    (nextLocale: SupportedLocale) => {
+      const safeLocale = isSupportedLocale(nextLocale) ? nextLocale : DEFAULT_LOCALE;
+      ensureLocaleLoaded(safeLocale);
+      setLocaleState(safeLocale);
+      writeStoredLocale(safeLocale);
+    },
+    [ensureLocaleLoaded]
+  );
+
   useEffect(() => {
+    ensureLocaleLoaded(locale);
     if (typeof document !== "undefined") {
       document.documentElement.lang = locale;
     }
-  }, [locale]);
+  }, [locale, ensureLocaleLoaded]);
 
   const t = useCallback(
     (key: TranslationKey, vars?: TranslationVars) => translate(locale, key, vars),
-    [locale]
+    // dictVersion triggers consumer updates once an async dictionary chunk finishes loading
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [locale, dictVersion]
   );
 
   const intlLocale = useMemo(() => getIntlLocale(locale), [locale]);
@@ -113,7 +165,6 @@ export function LanguageProvider({
 export function useLanguage(): LanguageContextValue {
   const ctx = useContext(LanguageContext);
   if (!ctx) {
-    // Safe fallback if a component renders outside LanguageProvider (e.g., isolated tests)
     return {
       locale: DEFAULT_LOCALE,
       intlLocale: "en-IN",

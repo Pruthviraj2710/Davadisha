@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Allow: /search
+Allow: /medicines/
+Allow: /pharmacies
+Allow: /schemes
+Disallow: /admin
+Disallow: /savings
+Disallow: /login
+Disallow: /prescription
+Disallow: /api/

@@ -3,24 +3,24 @@
 @tailwind utilities;
 
 :root {
-  --background: 0 0% 100%;
-  --foreground: 222.2 47.4% 11.2%;
+  --background: 100 18% 97%;
+  --foreground: 160 34% 14%;
   --card: 0 0% 100%;
-  --card-foreground: 222.2 47.4% 11.2%;
-  --primary: 160 84% 29%;
+  --card-foreground: 160 34% 14%;
+  --primary: 162 64% 22%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 152 36% 96%;
-  --secondary-foreground: 160 84% 22%;
-  --muted: 210 40% 96.1%;
-  --muted-foreground: 215.4 16.3% 40%;
-  --accent: 152 44% 94%;
-  --accent-foreground: 160 84% 22%;
+  --secondary: 144 24% 93%;
+  --secondary-foreground: 160 34% 14%;
+  --muted: 144 24% 93%;
+  --muted-foreground: 157 13% 32%;
+  --accent: 28 77% 31%;
+  --accent-foreground: 0 0% 100%;
   --destructive: 0 72% 45%;
   --destructive-foreground: 0 0% 100%;
-  --border: 214.3 31.8% 89%;
-  --input: 214.3 31.8% 82%;
-  --ring: 160 84% 34%;
-  --radius: 0.75rem;
+  --border: 147 16% 86%;
+  --input: 159 10% 48%;
+  --ring: 162 64% 22%;
+  --radius: 0.5rem;
 }
 
 @layer base {
@@ -29,9 +29,20 @@
   }
 
   body {
-    @apply bg-background text-foreground;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Kohinoor Devanagari", "Noto Sans Devanagari", "Devanagari Sangam MN", "Mangal", "Helvetica Neue", Arial, sans-serif;
-    line-height: 1.5;
+    @apply bg-[#F6F8F5] text-[#172F27];
+    font-size: 1rem;
+    font-family:
+      "Noto Sans",
+      "Noto Sans Devanagari",
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      Roboto,
+      "Kohinoor Devanagari",
+      "Mangal",
+      Arial,
+      sans-serif;
+    line-height: 1.55;
     overflow-wrap: break-word;
   }
 
@@ -42,13 +53,25 @@
 
   :lang(hi) :is(h1, h2, h3, h4),
   :lang(mr) :is(h1, h2, h3, h4) {
-    line-height: 1.35;
+    line-height: 1.28;
   }
 
   :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid #047857;
+    outline: 2px solid #145C46;
     outline-offset: 2px;
   }
+}
+
+.dd-hero-title {
+  font-size: clamp(1.75rem, 1.35rem + 1.45vw, 2.5rem);
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+:lang(hi) .dd-hero-title,
+:lang(mr) .dd-hero-title {
+  line-height: 1.22;
 }
 
 .tabular-nums {
