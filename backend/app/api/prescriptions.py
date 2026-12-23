@@ -101,7 +101,7 @@ async def _read_bounded_upload(upload: UploadFile, max_bytes: int) -> bytes:
             max_mb = max_bytes / (1024 * 1024)
             raise PrescriptionValidationError(
                 f"Prescription file exceeds maximum allowed size of {max_mb:.1f} MB.",
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             )
         chunks.append(chunk)
     return b"".join(chunks)
